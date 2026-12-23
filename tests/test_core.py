@@ -298,5 +298,62 @@ class SscnetFiberTests(unittest.TestCase):
         self.assertIn("MR-J3BUS30M-B", resp["result"]["content"][0]["text"])
 
 
+class AuditRegressionTests(unittest.TestCase):
+    """v0.4.1: PWCNF spec, amplifier variants, motor suffixes."""
+
+    def test_pwcnf_spec(self):
+        r = check_selection("HG-JR30K1M", distance_m=5)
+        self.assertTrue(r.ok, r.errors)
+        fan = [i for i in r.items if i["model"] == "MR-PWCNF"]
+        self.assertEqual(len(fan), 1)
+        self.assertIn("8.3-11.3 mm", fan[0]["note"])
+        self.assertIn("IP67", fan[0]["note"])
+        self.assertIn("0.3-1.25 mm2", fan[0]["note"])
+        self.assertIn("8.3-11.3 mm",
+                      check_cable_model("MR-PWCNF").items[0]["note"])
+
+    def test_nonexistent_amplifier_variants_rejected(self):
+        cases = [("HG-MR73", "MR-J4-70A1"), ("HG-MR73", "MR-J4-70B1"),
+                 ("HG-KR73", "MR-J4-70A1"), ("HG-KR73", "MR-J4-70B1"),
+                 ("HG-KR73", "MR-J4-70GF1"), ("HG-KR43", "MR-J4-40GF1"),
+                 ("HG-JR30K1M", "MR-J4-DU30KGF"),
+                 ("HG-JR30K1M4", "MR-J4-DU30KGF4"),
+                 ("HG-JR734", "MR-J4-70B4"), ("HG-JR734", "MR-J4-70GF4")]
+        for motor, amp in cases:
+            r = check_selection(motor, amp, distance_m=5)
+            self.assertFalse(r.ok, (motor, amp))
+            self.assertIn("does not exist as a combination", r.errors[0])
+
+    def test_valid_amplifier_variants_still_pass(self):
+        cases = [("HG-KR73BJK", "MR-J4-70B"), ("HG-KR73", "MR-J4-70A"),
+                 ("HG-KR73", "MR-J4-70GF"), ("HG-KR43", "MR-J4-40B1"),
+                 ("HG-KR43", "MR-J4-40A1"), ("HG-MR053", "MR-J4-10B1"),
+                 ("HG-SR1524B", "MR-J4-200B4"),
+                 ("HG-SR1524B", "MR-J4-200GF4"),
+                 ("HG-JR734", "MR-J4-100B4"), ("HG-JR734", "MR-J4-100GF4"),
+                 ("HG-JR30K1M", "MR-J4-DU30KB"),
+                 ("HG-JR30K1M", "MR-J4-DU30KA"),
+                 ("HG-JR45K1M4", "MR-J4-DU45KB4"),
+                 ("HG-KR73", "MR-J4-70B-RJ010")]
+        for motor, amp in cases:
+            r = check_selection(motor, amp, distance_m=5)
+            self.assertTrue(r.ok, (motor, amp, r.errors))
+
+    def test_motor_suffix_whitelist(self):
+        for motor in ("HG-KR430", "HG-JR9034XYZ", "HG-KR73X",
+                      "HG-SR1524BG9", "HG-JR30K1MB", "HG-KR053K",
+                      "HG-KR73D", "HG-JR73J"):
+            r = check_selection(motor, distance_m=5)
+            self.assertFalse(r.ok, motor)
+            self.assertEqual(r.items, [], motor)
+            self.assertFalse(check_cable_model(motor).ok, motor)
+        for motor in ("HG-KR73BJK", "HG-KR43", "HG-KR053BD",
+                      "HG-SR1524B", "HG-SR1524BJG1K", "HG-JR9034B",
+                      "HG-JR12K14B", "HG-JR30K1MW0C"):
+            r = check_selection(motor, distance_m=5)
+            self.assertTrue(r.ok, (motor, r.errors))
+            self.assertTrue(check_cable_model(motor).ok, motor)
+
+
 if __name__ == "__main__":
     unittest.main()

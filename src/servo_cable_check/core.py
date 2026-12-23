@@ -1,6 +1,6 @@
 """Deterministic Mitsubishi HG-series servo selection and cable checks.
 
-Data scope (v0.4): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
+Data scope (v0.4.1): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
 HG-series technical manual (Vol.3), with ratings, recommended MR-J4
 amplifier, recommended load inertia ratio, and the corresponding
 encoder / power / brake cables and connector kits from chapter 5.
@@ -56,7 +56,7 @@ MOTORS = {
     'HG-JR53': {'series': 'HG-JR', 'amplifier': 'MR-J4-60B', 'voltage': '200V', 'output_w': 500, 'rated_torque_nm': 1.6, 'max_torque_nm': 4.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 1.52, 'brake_inertia_1e4': 2.02, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
     'HG-JR534': {'series': 'HG-JR', 'amplifier': 'MR-J4-60B4', 'voltage': '400V', 'output_w': 500, 'rated_torque_nm': 1.6, 'max_torque_nm': 4.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 1.52, 'brake_inertia_1e4': 2.02, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
     'HG-JR73': {'series': 'HG-JR', 'amplifier': 'MR-J4-70B', 'voltage': '200V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.09, 'brake_inertia_1e4': 2.59, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
-    'HG-JR734': {'series': 'HG-JR', 'amplifier': 'MR-J4-70B4', 'voltage': '400V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.09, 'brake_inertia_1e4': 2.59, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR734': {'series': 'HG-JR', 'amplifier': 'MR-J4-100B4', 'voltage': '400V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.09, 'brake_inertia_1e4': 2.59, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
     'HG-JR103': {'series': 'HG-JR', 'amplifier': 'MR-J4-100B', 'voltage': '200V', 'output_w': 1000, 'rated_torque_nm': 3.2, 'max_torque_nm': 9.6, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.65, 'brake_inertia_1e4': 3.15, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
     'HG-JR1034': {'series': 'HG-JR', 'amplifier': 'MR-J4-100B4', 'voltage': '400V', 'output_w': 1000, 'rated_torque_nm': 3.2, 'max_torque_nm': 9.6, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.65, 'brake_inertia_1e4': 3.15, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
     'HG-JR153': {'series': 'HG-JR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 1500, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 3.79, 'brake_inertia_1e4': 4.29, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
@@ -137,6 +137,9 @@ ENCODER_KITS = {
              "angle variants MR-J3SCNSA / MR-ENCNS2A",
     "enecbl": "MR-ENECNS",
 }
+# Cooling-fan power connector kit for large HG-JR with terminal box
+# (printed p.5-10): wire 0.3-1.25 mm2, cable OD 8.3-11.3 mm, IP67.
+PWCNF_NOTE = "wire 0.3-1.25 mm2 (AWG22-16), cable OD 8.3-11.3 mm, IP67"
 BATTERY_NOTE = ("absolute-position battery MR-BAT6V1BJ on amplifier CN4; "
                 "optional relay cable MR-BT6VCBL03M (0.3 m) keeps "
                 "absolute data when the encoder cable is unplugged")
@@ -187,11 +190,45 @@ class Result:
         return d
 
 
+# Model-designation suffixes after the base model (manual printed
+# p.6-1 HG-MR/KR, p.7-1 HG-SR, p.8-1 HG-JR): B = brake, J = oil seal,
+# G1/G5/G7 (SR also G1H) = reducer, K = keyway shaft, D = D-cut shaft
+# (HG-MR/KR 053/13 only; K is 23-73 there), W0C = functional-safety
+# type. Anything else (e.g. HG-KR430, HG-JR9034XYZ) is not a model.
+_SUFFIX_PATTERNS = {
+    "HG-MR": re.compile(r"^(B?)(J?)(G1|G5|G7)?([KD]?)(W0C)?$"),
+    "HG-KR": re.compile(r"^(B?)(J?)(G1|G5|G7)?([KD]?)(W0C)?$"),
+    "HG-SR": re.compile(r"^(B?)(J?)(G1H|G1|G5|G7)?(K?)(W0C)?$"),
+    "HG-JR": re.compile(r"^(B?)(K?)(W0C)?$"),
+}
+
+
+def _valid_motor_suffix(base: str, suffix: str) -> bool:
+    m = MOTORS[base]
+    hit = _SUFFIX_PATTERNS[m["series"]].match(suffix)
+    if not hit:
+        return False
+    if hit.group(1) == "B" and not m["brake_available"]:
+        return False  # no brake variant exists for this motor
+    if m["series"] in ("HG-MR", "HG-KR"):
+        shaft = hit.group(4)
+        small = base.endswith(("053", "13"))
+        if shaft == "K" and small:
+            return False
+        if shaft == "D" and not small:
+            return False
+    return True
+
+
 def motor_base(motor: str) -> str | None:
-    """HG-KR43BJK -> HG-KR43 ; HG-JR12K14B -> HG-JR12K14 (longest match)."""
+    """HG-KR43BJK -> HG-KR43 ; HG-JR12K14B -> HG-JR12K14 (longest match).
+
+    The suffix after the base must be a manual model-designation
+    suffix; otherwise the model cannot be confirmed (None).
+    """
     m = motor.strip().upper()
     for base in sorted(MOTORS, key=len, reverse=True):
-        if m.startswith(base):
+        if m.startswith(base) and _valid_motor_suffix(base, m[len(base):]):
             return base
     return None
 
@@ -203,14 +240,24 @@ def _amplifier_base(amp: str) -> str:
 
 
 def _acceptable_amplifiers(motor: dict) -> set[str]:
-    """Standard B type plus A/GF types of the same capacity (combination
-    tables list all three); 100 V '1' variants for HG-MR/HG-KR."""
-    rec = motor["amplifier"]
-    out = {rec}
-    for suffix in ("A", "GF"):
-        out.add(re.sub(r"B(4?)$", suffix + r"\1", rec))
-    if motor["series"] in ("HG-MR", "HG-KR"):
-        out |= {a + "1" for a in list(out)}
+    """Amplifier variants that actually exist for this motor's manual
+    combination (printed p.6-2, p.7-2/7-3, p.8-2..8-8).
+
+    A/B types exist at every capacity/voltage in scope. GF exists
+    except: drive units (MR-J4-DU.. are A/B only) and 400 V 70
+    (there is no MR-J4-70GF4; GF4 starts at 60/100). 100 V A1/B1
+    variants exist only for HG-MR/HG-KR 053/13/23/43 (capacities
+    10/20/40) - not for 73, and there is no GF 100 V type.
+    """
+    rec = motor["amplifier"]              # e.g. MR-J4-70B, MR-J4-DU30KB4
+    stem = re.sub(r"B4?$", "", rec)        # MR-J4-70, MR-J4-DU30K
+    volt = "4" if rec.endswith("B4") else ""
+    capacity = stem.rsplit("-", 1)[-1]     # 70, DU30K, 11K
+    out = {stem + "A" + volt, stem + "B" + volt}
+    if not capacity.startswith("DU") and not (capacity == "70" and volt):
+        out.add(stem + "GF" + volt)
+    if motor["series"] in ("HG-MR", "HG-KR") and capacity in ("10", "20", "40"):
+        out |= {stem + "A1", stem + "B1"}
     return out
 
 
@@ -379,7 +426,7 @@ def check_selection(
                     "Amplifier variant suffix (-RJ/-GF/...) was not checked; "
                     "confirm the variant against the manual."
                 )
-            if given.endswith("1") and series in ("HG-MR", "HG-KR"):
+            if given.endswith(("A1", "B1")):
                 r.notes.append("100 V class amplifier variant.")
         else:
             r.ok = False
@@ -387,10 +434,11 @@ def check_selection(
             if series == "HG-JR" and m["rated_speed_rpm"] == 3000:
                 extra = (" (A one-size-larger amplifier is listed for "
                          "400% max torque; see combination table.)")
+            valid = "/".join(sorted(_acceptable_amplifiers(m)))
             r.errors.append(
-                f"Amplifier {amplifier} does not match {base}; "
-                f"manual combination is {m['amplifier']} "
-                f"(A/B/GF types of the same capacity).{extra}"
+                f"Amplifier {amplifier} does not exist as a combination "
+                f"with {base}; manual combination is {m['amplifier']} "
+                f"(valid variants: {valid}).{extra}"
             )
 
     # Encoder cable
@@ -514,7 +562,7 @@ def check_selection(
                                     "the rated current and check voltage drop"})
             r.items.append({"role": "cooling-fan power connector kit",
                             "model": "MR-PWCNF",
-                            "note": BRAKE_KITS["MR-BKCN"]})
+                            "note": PWCNF_NOTE})
         else:
             r.items.append({"role": "motor power cable",
                             "model": f"self-fabricated + {kit} connector kit",
@@ -711,7 +759,7 @@ _EXACT_KNOWN = {
     "MR-BKCNS2": "brake connector kit, straight screw-lock plug (HG-SR, HG-JR53(4)-903(4))",
     "MR-BKCNS2A": "brake connector kit, angle screw-lock plug (HG-SR, HG-JR53(4)-903(4))",
     "MR-BKCN": "brake connector kit (HG-JR701M(4)-15K1M(4), HG-JR601(4)-12K1(4)), wire 0.3-1.25 mm2",
-    "MR-PWCNF": "cooling-fan power connector kit (large HG-JR with terminal box)",
+    "MR-PWCNF": "cooling-fan power connector kit (large HG-JR with terminal box), " + PWCNF_NOTE,
     "MR-ECNM": "encoder connector kit for self-fabricated MR-EKCBL-type cables (HG-MR/HG-KR)",
     "MR-J3SCNS": "encoder connector kit, one-touch (HG-SR, HG-JR53(4)-903(4); also listed for HG-MR/HG-KR)",
     "MR-J3SCNSA": "encoder connector kit, one-touch angle (HG-SR, HG-JR53(4)-903(4))",
@@ -727,6 +775,33 @@ def check_cable_model(model: str) -> Result:
     """Validate one cable part number, e.g. from a BOM or a generated list."""
     r = Result(ok=True)
     m = model.strip().upper()
+
+    if m.startswith("HG-"):
+        base = motor_base(m)
+        if base is not None:
+            mm = MOTORS[base]
+            r.items.append({
+                "role": "servo motor",
+                "model": m,
+                "note": f"{mm['series']} {mm['output_w']} W, "
+                        f"{mm['voltage']} class, recommended amplifier "
+                        f"{mm['amplifier']}",
+            })
+        elif any(m.startswith(b) for b in MOTORS):
+            r.ok = False
+            r.errors.append(
+                f"{m} does not exist: the suffix after the base model "
+                "is not a manual model-designation suffix (B brake, "
+                "J oil seal, G1/G5/G7 reducer, K/D shaft, W0C "
+                "functional-safety; printed p.6-1/7-1/8-1)."
+            )
+        else:
+            r.ok = False
+            r.errors.append(
+                f"{m} is not in the database (HG-MR/HG-KR/HG-SR/HG-JR), "
+                "so its existence cannot be confirmed."
+            )
+        return r
 
     if m in _EXACT_KNOWN:
         r.items.append({"role": "cable/kit", "model": m, "note": _EXACT_KNOWN[m]})

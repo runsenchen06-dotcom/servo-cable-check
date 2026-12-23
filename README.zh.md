@@ -48,7 +48,7 @@
    （源码 `web/index.html`，无构建步骤、无追踪，输入不出你的设备）。
    手机版截图：[assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 范围（v0.4）
+## 范围（v0.4.1）
 
 - HG 手册里 78 台电机全录：HG-MR（5）、HG-KR（5）、HG-SR（20，
   200V 和 400V）、HG-JR（48，1000/1500/3000 转，200V 和 400V）。

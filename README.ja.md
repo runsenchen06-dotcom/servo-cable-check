@@ -57,7 +57,7 @@ Webツール（インストール不要、計算はすべてブラウザ内）�
    入力は端末外に出ません）。モバイル画面：
    [assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 対象範囲（v0.4）
+## 対象範囲（v0.4.1）
 
 - HGマニュアルの78機種すべて：HG-MR（5）、HG-KR（5）、HG-SR（20、
   200V/400V）、HG-JR（48、1000/1500/3000 r/min、200V/400V）。

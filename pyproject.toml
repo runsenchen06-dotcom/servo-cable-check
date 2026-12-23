@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "servo-cable-check"
-version = "0.4.0"
+version = "0.4.1"
 description = "Deterministic Mitsubishi HG-series servo motor/amplifier selection and cable checks (CLI + MCP server for Codex/Claude Code)"
 readme = "README.md"
 license = { text = "MIT" }

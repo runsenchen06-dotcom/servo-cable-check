@@ -59,7 +59,7 @@ Web calculator (no install, runs entirely in your browser):
    (source: `web/index.html`, no build step, no tracking, inputs never
    leave your device). Mobile view: [assets/screenshot-mobile.png](assets/screenshot-mobile.png).
 
-## Scope (v0.4)
+## Scope (v0.4.1)
 
 - All 78 motors in the HG manual: HG-MR (5), HG-KR (5), HG-SR (20,
   200 V and 400 V), HG-JR (48, 1000/1500/3000 r/min, 200 V and 400 V).
