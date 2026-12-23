@@ -15,13 +15,13 @@ import json
 import sys
 
 from . import __version__
-from .core import check_cable_model, check_selection
+from .core import check_cable_model, check_selection, select_motor
 
 TOOLS = [
     {
         "name": "check_servo_cable_selection",
         "description": (
-            "Select and validate Mitsubishi HG-KR/HG-MR/HG-SR servo cables "
+            "Select and validate Mitsubishi HG-MR/HG-KR/HG-SR/HG-JR servo cables "
             "(encoder, power, brake) for a motor at a given cable distance. "
             "Returns exact part numbers or an error when no such cable exists "
             "(e.g. encoder runs over 50 m). Use this instead of inventing "
@@ -36,7 +36,7 @@ TOOLS = [
                 "brake": {"type": "boolean", "default": False},
                 "lead": {"type": "string", "enum": ["A1", "A2"], "default": "A1"},
                 "flex": {"type": "string", "enum": ["H", "L"], "default": "H"},
-                "encoder_route": {"type": "string", "enum": ["j3ens", "ekcbl"],
+                "encoder_route": {"type": "string", "enum": ["j3ens", "ekcbl", "direct"],
                                   "default": "j3ens"},
             },
             "required": ["motor", "distance_m"],
@@ -58,6 +58,44 @@ TOOLS = [
             "required": ["model"],
         },
     },
+    {
+        "name": "select_servo_motor",
+        "description": (
+            "Select Mitsubishi HG-series servo motor + MR-J4 amplifier "
+            "by load torque (or power) and required speed, ranked "
+            "smallest adequate first, with torque utilization, load "
+            "inertia ratio against the manual recommendation, and the "
+            "full corresponding cable set when distance_m is given. "
+            "Use this instead of guessing motor/amplifier combinations."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "load_torque_nm": {"type": "number",
+                                   "description": "load torque in N·m"},
+                "power_kw": {"type": "number",
+                             "description": "alternative to torque: load "
+                                            "power in kW (torque = "
+                                            "9550*kW/rpm)"},
+                "required_speed_rpm": {"type": "number"},
+                "load_inertia_kgm2": {"type": "number",
+                                      "description": "motor-shaft "
+                                                     "equivalent load "
+                                                     "inertia"},
+                "voltage_class": {"type": "string",
+                                  "enum": ["200V", "400V"]},
+                "series": {"type": "string",
+                           "enum": ["HG-MR", "HG-KR", "HG-SR", "HG-JR"]},
+                "brake": {"type": "boolean", "default": False},
+                "distance_m": {"type": "number",
+                               "description": "cable run in metres; adds "
+                                              "the full cable set"},
+                "torque_margin": {"type": "number", "default": 1.0},
+                "max_candidates": {"type": "integer", "default": 5},
+            },
+            "required": ["required_speed_rpm"],
+        },
+    },
 ]
 
 
@@ -71,6 +109,19 @@ def _call_tool(name: str, arguments: dict) -> dict:
             lead=arguments.get("lead", "A1"),
             flex=arguments.get("flex", "H"),
             encoder_route=arguments.get("encoder_route", "j3ens"),
+        )
+    elif name == "select_servo_motor":
+        result = select_motor(
+            load_torque_nm=arguments.get("load_torque_nm"),
+            required_speed_rpm=arguments.get("required_speed_rpm"),
+            load_inertia_kgm2=arguments.get("load_inertia_kgm2"),
+            voltage_class=arguments.get("voltage_class"),
+            series=arguments.get("series"),
+            brake=bool(arguments.get("brake", False)),
+            distance_m=arguments.get("distance_m"),
+            torque_margin=float(arguments.get("torque_margin", 1.0)),
+            power_kw=arguments.get("power_kw"),
+            max_candidates=int(arguments.get("max_candidates", 5)),
         )
     elif name == "check_cable_model":
         result = check_cable_model(arguments["model"])

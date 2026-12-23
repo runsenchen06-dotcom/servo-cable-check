@@ -3,38 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>三菱伺服电缆校验器 / Servo Cable Check</title>
+<title>三菱伺服选型与电缆校验器 / Servo Selection &amp; Cable Check</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 720px; padding: 0 1rem; line-height: 1.5; }
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 760px; padding: 0 1rem; line-height: 1.5; }
   label { display: block; margin: .8rem 0 .2rem; font-weight: 600; }
   select, input { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
-  .row { display: flex; gap: 1rem; } .row > div { flex: 1; }
+  .row { display: flex; gap: 1rem; flex-wrap: wrap; } .row > div { flex: 1; min-width: 140px; }
   button { margin-top: 1.2rem; padding: .6rem 1.4rem; font-size: 1rem; cursor: pointer; }
-  #out { margin-top: 1.2rem; border: 1px solid #ccc; border-radius: 8px; padding: 1rem; white-space: pre-wrap; }
+  .out { margin-top: 1.2rem; border: 1px solid #ccc; border-radius: 8px; padding: 1rem; white-space: pre-wrap; }
   .err { color: #b00020; } .warn { color: #9a6200; } .ok { color: #0a6b0a; }
+  h2 { margin-top: 2.2rem; }
   footer { margin-top: 2rem; color: #666; font-size: .85rem; }
 </style>
 </head>
 <body>
-<h1>三菱伺服电缆校验器</h1>
-<p>按 HG 系列手册第 5 章数据校验编码器线 / 动力线 / 抱闸线选型，专治不存在的型号（比如 55 米编码器线）。</p>
+<h1>三菱伺服选型与电缆校验器</h1>
+<p>HG-MR / HG-KR / HG-SR / HG-JR 全系列（手册核对数据）：按负载选电机+放大器+对应线缆，
+或校验已有电机的线缆，专治不存在的型号（比如 55 米编码器线）。</p>
 
+<h2>选型 Selection</h2>
+<div class="row">
+  <div><label>负载转矩 Torque (N·m)</label><input id="s_torque" type="number" value="2" step="0.1"></div>
+  <div><label>或功率 Power (kW)</label><input id="s_power" type="number" step="0.1" placeholder="填了则按 9550×kW/rpm 换算"></div>
+  <div><label>需要转速 Speed (r/min)</label><input id="s_speed" type="number" value="3000" step="100"></div>
+</div>
+<div class="row">
+  <div><label>负载惯量 Inertia (kg·m²，可空)</label><input id="s_inertia" type="number" step="0.0001" placeholder="电机轴换算"></div>
+  <div><label>电压 Voltage</label>
+    <select id="s_voltage"><option value="">不限</option><option selected>200V</option><option>400V</option></select></div>
+  <div><label>系列 Series</label>
+    <select id="s_series"><option value="">不限</option><option>HG-MR</option><option>HG-KR</option><option>HG-SR</option><option>HG-JR</option></select></div>
+</div>
+<div class="row">
+  <div><label>走线距离 Distance (m，可空)</label><input id="s_distance" type="number" value="8" step="0.1"></div>
+  <div><label>转矩裕量 Margin</label><input id="s_margin" type="number" value="1" step="0.1" min="0.1"></div>
+  <div><label><input id="s_brake" type="checkbox" checked style="width:auto"> 带电磁抱闸 Brake</label></div>
+</div>
+<button onclick="selectMotor()">选型 Select</button>
+<div class="out" id="s_out">选型结果会显示在这里（含对应线缆套装）。</div>
+
+<h2>线缆校验 Cable check</h2>
 <label>电机 Motor</label>
-<select id="motor">
-  <option>HG-KR43BJK</option>
-  <option selected>HG-KR73BJK</option>
-  <option>HG-SR1024B</option>
-  <option>HG-SR1524B</option>
-</select>
-
+<select id="motor"></select>
 <div class="row">
   <div><label>走线距离 Distance (m)</label><input id="distance" type="number" value="48" min="0.1" step="0.1"></div>
-  <div><label>出线方向 Lead</label>
+  <div><label>出线方向 Lead（MR/KR）</label>
     <select id="lead"><option value="A1">A1 负载侧</option><option value="A2">A2 反负载侧</option></select></div>
   <div><label>弯曲寿命 Flex</label>
     <select id="flex"><option value="H">H 高弯曲</option><option value="L">L 标准</option></select></div>
 </div>
-
 <label><input id="brake" type="checkbox" checked style="width:auto"> 带电磁抱闸 Brake</label>
 <button onclick="run()">校验 Check</button>
 
@@ -43,84 +60,164 @@
   <div><input id="model" value="MR-J3ENSCBL55M-H"></div>
   <div><button onclick="checkModel()" style="margin-top:0">查这个型号</button></div>
 </div>
-
-<div id="out">结果会显示在这里。</div>
+<div class="out" id="out">结果会显示在这里。</div>
 
 <footer>
   独立开源工具，与三菱电机无关。数据来源与适用范围见仓库 docs/data-sources.md；
-  下单前请对照现行官方手册确认。
+  下单前请对照现行官方手册确认。绝对位置电池 MR-BAT6V1BJ（放大器 CN4），
+  可选电池中继线 MR-BT6VCBL03M。
 </footer>
 
 <script>
+// [型号,系列,放大器,电压,功率W,额定转矩,额定转速,带抱闸惯量x1e-4,推荐惯量比,编码器,动力接头,抱闸接头,有抱闸版,标准惯量x1e-4]
+const MOTORS = [["HG-MR053","HG-MR","MR-J4-10B","200V",50,0.16,3000,0.0224,35,"j3ens",null,null,1,0.0162],["HG-KR053","HG-KR","MR-J4-10B","200V",50,0.16,3000,0.0472,17,"j3ens",null,null,1,0.045],["HG-MR13","HG-MR","MR-J4-10B","200V",100,0.32,3000,0.0362,32,"j3ens",null,null,1,0.03],["HG-KR13","HG-KR","MR-J4-10B","200V",100,0.32,3000,0.0837,17,"j3ens",null,null,1,0.0777],["HG-MR23","HG-MR","MR-J4-20B","200V",200,0.64,3000,0.109,32,"j3ens",null,null,1,0.0865],["HG-KR23","HG-KR","MR-J4-20B","200V",200,0.64,3000,0.243,26,"j3ens",null,null,1,0.221],["HG-MR43","HG-MR","MR-J4-40B","200V",400,1.3,3000,0.164,32,"j3ens",null,null,1,0.142],["HG-KR43","HG-KR","MR-J4-40B","200V",400,1.3,3000,0.393,25,"j3ens",null,null,1,0.371],["HG-MR73","HG-MR","MR-J4-70B","200V",750,2.4,3000,0.694,32,"j3ens",null,null,1,0.586],["HG-KR73","HG-KR","MR-J4-70B","200V",750,2.4,3000,1.37,17,"j3ens",null,null,1,1.26],["HG-SR51","HG-SR","MR-J4-60B","200V",500,4.8,1000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR81","HG-SR","MR-J4-100B","200V",850,8.1,1000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR121","HG-SR","MR-J4-200B","200V",1200,11.5,1000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR201","HG-SR","MR-J4-200B","200V",2000,19.1,1000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR301","HG-SR","MR-J4-350B","200V",3000,28.6,1000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR421","HG-SR","MR-J4-500B","200V",4200,40.1,1000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-SR52","HG-SR","MR-J4-60B","200V",500,2.4,2000,9.48,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,7.26],["HG-SR102","HG-SR","MR-J4-100B","200V",1000,4.8,2000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR152","HG-SR","MR-J4-200B","200V",1500,7.2,2000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR202","HG-SR","MR-J4-200B","200V",2000,9.5,2000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR352","HG-SR","MR-J4-350B","200V",3500,16.7,2000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR502","HG-SR","MR-J4-500B","200V",5000,23.9,2000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR702","HG-SR","MR-J4-700B","200V",7000,33.4,2000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-SR524","HG-SR","MR-J4-60B4","400V",500,2.4,2000,9.48,15,"j3ens","MR-PWCNS4","MR-BKCNS1",1,7.26],["HG-SR1024","HG-SR","MR-J4-100B4","400V",1000,4.8,2000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR1524","HG-SR","MR-J4-200B4","400V",1500,7.2,2000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR2024","HG-SR","MR-J4-200B4","400V",2000,9.5,2000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR3524","HG-SR","MR-J4-350B4","400V",3500,16.7,2000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR5024","HG-SR","MR-J4-500B4","400V",5000,23.9,2000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR7024","HG-SR","MR-J4-700B4","400V",7000,33.4,2000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-JR53","HG-JR","MR-J4-60B","200V",500,1.6,3000,2.02,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,1.52],["HG-JR534","HG-JR","MR-J4-60B4","400V",500,1.6,3000,2.02,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,1.52],["HG-JR73","HG-JR","MR-J4-70B","200V",750,2.4,3000,2.59,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.09],["HG-JR734","HG-JR","MR-J4-70B4","400V",750,2.4,3000,2.59,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.09],["HG-JR103","HG-JR","MR-J4-100B","200V",1000,3.2,3000,3.15,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.65],["HG-JR1034","HG-JR","MR-J4-100B4","400V",1000,3.2,3000,3.15,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.65],["HG-JR153","HG-JR","MR-J4-200B","200V",1500,4.8,3000,4.29,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,3.79],["HG-JR1534","HG-JR","MR-J4-200B4","400V",1500,4.8,3000,4.29,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,3.79],["HG-JR203","HG-JR","MR-J4-200B","200V",2000,6.4,3000,5.42,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,4.92],["HG-JR2034","HG-JR","MR-J4-200B4","400V",2000,6.4,3000,5.42,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,4.92],["HG-JR353","HG-JR","MR-J4-350B","200V",3300,10.5,3000,15.4,10,"j3ens","MR-PWCNS5","MR-BKCNS1",1,13.2],["HG-JR3534","HG-JR","MR-J4-350B4","400V",3300,10.5,3000,15.4,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,13.2],["HG-JR503","HG-JR","MR-J4-500B","200V",5000,15.9,3000,21.2,10,"j3ens","MR-PWCNS5","MR-BKCNS1",1,19.0],["HG-JR5034","HG-JR","MR-J4-500B4","400V",5000,15.9,3000,21.2,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,19.0],["HG-JR703","HG-JR","MR-J4-700B","200V",7000,22.3,3000,52.9,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,43.3],["HG-JR7034","HG-JR","MR-J4-700B4","400V",7000,22.3,3000,52.9,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,43.3],["HG-JR903","HG-JR","MR-J4-11KB","200V",9000,28.6,3000,65.4,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,55.8],["HG-JR9034","HG-JR","MR-J4-11KB4","400V",9000,28.6,3000,65.4,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,55.8],["HG-JR701M","HG-JR","MR-J4-700B","200V",7000,44.6,1500,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR701M4","HG-JR","MR-J4-700B4","400V",7000,44.6,1500,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR11K1M","HG-JR","MR-J4-11KB","200V",11000,70.0,1500,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR11K1M4","HG-JR","MR-J4-11KB4","400V",11000,70.0,1500,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR15K1M","HG-JR","MR-J4-15KB","200V",15000,95.5,1500,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR15K1M4","HG-JR","MR-J4-15KB4","400V",15000,95.5,1500,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR22K1M","HG-JR","MR-J4-22KB","200V",22000,140,1500,489,10,"enecbl","terminal-box",null,0,489],["HG-JR22K1M4","HG-JR","MR-J4-22KB4","400V",22000,140,1500,489,10,"enecbl","terminal-box",null,0,489],["HG-JR30K1M","HG-JR","MR-J4-DU30KB","200V",30000,191,1500,627,10,"enecbl","terminal-box",null,0,627],["HG-JR30K1M4","HG-JR","MR-J4-DU30KB4","400V",30000,191,1500,627,10,"enecbl","terminal-box",null,0,627],["HG-JR37K1M","HG-JR","MR-J4-DU37KB","200V",37000,236,1500,764,10,"enecbl","terminal-box",null,0,764],["HG-JR37K1M4","HG-JR","MR-J4-DU37KB4","400V",37000,236,1500,764,10,"enecbl","terminal-box",null,0,764],["HG-JR45K1M4","HG-JR","MR-J4-DU45KB4","400V",45000,286,1500,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR55K1M4","HG-JR","MR-J4-DU55KB4","400V",55000,350,1500,1637,10,"enecbl","terminal-box",null,0,1637],["HG-JR601","HG-JR","MR-J4-700B","200V",6000,57.3,1000,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR6014","HG-JR","MR-J4-700B4","400V",6000,57.3,1000,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR801","HG-JR","MR-J4-11KB","200V",8000,76.4,1000,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR8014","HG-JR","MR-J4-11KB4","400V",8000,76.4,1000,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR12K1","HG-JR","MR-J4-11KB","200V",12000,115,1000,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR12K14","HG-JR","MR-J4-11KB4","400V",12000,115,1000,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR15K1","HG-JR","MR-J4-15KB","200V",15000,143,1000,489,10,"enecbl","terminal-box",null,0,489],["HG-JR15K14","HG-JR","MR-J4-15KB4","400V",15000,143,1000,489,10,"enecbl","terminal-box",null,0,489],["HG-JR20K1","HG-JR","MR-J4-22KB","200V",20000,191,1000,627,10,"enecbl","terminal-box",null,0,627],["HG-JR20K14","HG-JR","MR-J4-22KB4","400V",20000,191,1000,627,10,"enecbl","terminal-box",null,0,627],["HG-JR25K1","HG-JR","MR-J4-22KB","200V",25000,239,1000,764,10,"enecbl","terminal-box",null,0,764],["HG-JR25K14","HG-JR","MR-J4-22KB4","400V",25000,239,1000,764,10,"enecbl","terminal-box",null,0,764],["HG-JR30K1","HG-JR","MR-J4-DU30KB","200V",30000,286,1000,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR30K14","HG-JR","MR-J4-DU30KB4","400V",30000,286,1000,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR37K1","HG-JR","MR-J4-DU37KB","200V",37000,353,1000,1637,10,"enecbl","terminal-box",null,0,1637],["HG-JR37K14","HG-JR","MR-J4-DU37KB4","400V",37000,353,1000,1637,10,"enecbl","terminal-box",null,0,1637]];
 const J3ENS = {L:[2,5,10,20,30], H:[2,5,10,20,30,40,50]};
+const ENECBL = [2,5,10,20,30,40,50];
 const PWS1 = [2,5,10], BKS1 = [2,5,10];
-const AMP = {"HG-KR43BJK":"MR-J4-40B","HG-KR73BJK":"MR-J4-70B",
-             "HG-SR1024B":"MR-J4-100B4","HG-SR1524B":"MR-J4-200B4"};
 const pick = (lens, d) => lens.find(x => x >= d);
+const byBase = {}; MOTORS.forEach(m => byBase[m[0]] = m);
+const sel = document.getElementById('motor');
+MOTORS.forEach(m => { const o = document.createElement('option');
+  o.value = m[0]; o.textContent = `${m[0]}（${m[4]}W / ${m[3]}）`; sel.appendChild(o); });
+sel.value = 'HG-KR73';
+
+function cableLines(m, d, lead, flex, brake) {
+  const lines = []; let ok = true;
+  if (!(d > 0)) return {ok:false, lines:[['err','距离要填正数']]};
+  if (brake && !m[12]) return {ok:false, lines:[['err',`✗ ${m[0]} 手册里没有带抱闸版本（JR 1500r/min 22kW起、1000r/min 15kW起）。`]]};
+  if (d > 50) return {ok:false, lines:[
+    ['err',`✗ ${d} 米超过编码器线 50 米上限，没有这种成品线（55M/65M/70M 型号不存在）。`],
+    ['','办法：放大器挪近，或放大器进远程小柜、主柜到小柜走 SSCNET 光纤（单段也最长 50 米，可级联）。']]};
+  if (m[9] === 'enecbl') {
+    lines.push(`编码器线：MR-ENECBL${pick(ENECBL,d)}M-H-MTH（IP67，此电机不用 MR-J3ENSCBL）`);
+  } else {
+    const enc = pick(J3ENS[flex], d);
+    if (!enc) return {ok:false, lines:[['err',
+      `✗ MR-J3ENSCBL-${flex} 没有能覆盖 ${d} 米的长度（只有 ${J3ENS[flex].join('/')} 米），标准型最长 30 米，40/50 米要用 -H。`]]};
+    lines.push(`编码器线：MR-J3ENSCBL${enc}M-${flex}（IP67）`);
+    if (m[1] === 'HG-MR' || m[1] === 'HG-KR')
+      lines.push(`电机侧短线：MR-J3JSCBL03M-${lead}-L（0.3 米，MR/KR 必须配）`);
+  }
+  if (m[1] === 'HG-MR' || m[1] === 'HG-KR') {
+    const p = pick(PWS1, d);
+    if (p) {
+      lines.push(`动力线：MR-PWS1CBL${p}M-${lead}-${flex}`);
+      if (brake) lines.push(`抱闸线：MR-BKS1CBL${p}M-${lead}-${flex}（抱闸电源 DC24V）`);
+    } else {
+      lines.push(`⚠ 动力/抱闸成品线只有 2/5/10 米，${d} 米须自制（中继短线 MR-PWS2CBL03M-${lead}-L / MR-BKS2CBL03M-${lead}-L + 自备线），不存在更长的成品型号；长距离注意压降。`);
+    }
+    lines.push('附件：自制编码器线用接头组件 MR-ECNM（EKCBL 型）');
+  } else {
+    if (m[10] === 'terminal-box') {
+      lines.push('动力线：自制，接电机端子箱（手册未列动力接头组件，按额定电流选线规、算压降）');
+      lines.push('冷却风扇电源接头组件：MR-PWCNF');
+    } else {
+      lines.push(`动力线：自制 + 接头组件 ${m[10]}`);
+    }
+    if (brake) lines.push(`抱闸线：自制 + 接头组件 ${m[11]}（抱闸电源 DC24V）`);
+    lines.push(m[9] === 'enecbl'
+      ? '附件：自制编码器线用接头组件 MR-ENECNS'
+      : '附件：自制编码器线用接头组件 MR-J3SCNS / MR-ENCNS2');
+  }
+  return {ok, lines: lines.map(t => [t.startsWith('⚠') ? 'warn' : '', t])};
+}
+
+function selectMotor() {
+  const speed = parseFloat(document.getElementById('s_speed').value);
+  const power = parseFloat(document.getElementById('s_power').value);
+  let torque = parseFloat(document.getElementById('s_torque').value);
+  const inertia = parseFloat(document.getElementById('s_inertia').value);
+  const voltage = document.getElementById('s_voltage').value;
+  const series = document.getElementById('s_series').value;
+  const dist = parseFloat(document.getElementById('s_distance').value);
+  const margin = parseFloat(document.getElementById('s_margin').value) || 1;
+  const brake = document.getElementById('s_brake').checked;
+  const rows = [];
+  if (power > 0 && speed > 0) {
+    torque = 9550 * power / speed;
+    rows.push(['', `负载转矩 = 9550×${power}kW/${speed}rpm = ${torque.toFixed(2)} N·m`]);
+  }
+  if (!(torque > 0) || !(speed > 0)) {
+    show('s_out', [['err','转矩（或功率）和转速要填正数']]); return;
+  }
+  const pool = MOTORS.filter(m =>
+    (!voltage || m[3] === voltage) && (!series || m[1] === series) &&
+    (!brake || m[12]));
+  const fit = pool.filter(m => m[5] >= torque * margin && m[6] >= speed)
+                  .sort((a,b) => a[4]-b[4] || a[5]-b[5]);
+  if (!fit.length) {
+    const tq = pool.filter(m => m[5] >= torque * margin);
+    rows.push(['err', tq.length
+      ? `✗ 没有候选：转矩够的电机额定转速最高 ${Math.max(...tq.map(m=>m[6]))} r/min，低于需要的 ${speed} r/min（额定转速是连续上限，最高转速只能短时）。`
+      : `✗ 没有候选：转矩×裕量 ${(torque*margin).toFixed(2)} N·m 超出范围内最大额定转矩。考虑减速机或并轴。`]);
+    show('s_out', rows); return;
+  }
+  rows.push(['ok', `✓ ${fit.length} 台满足转矩×裕量与额定转速，列最小的 ${Math.min(5,fit.length)} 台：`]);
+  fit.slice(0,5).forEach(m => {
+    let head = `${m[0]}${brake?'B':''} + ${m[2]}（${m[3]}，${m[4]}W，${m[5]}N·m @ ${m[6]}rpm，转矩利用率 ${(100*torque/m[5]).toFixed(1)}%`;
+    if (inertia > 0) {
+      const ratio = inertia / ((brake ? m[7] : m[13]) * 1e-4);
+      head += `，惯量比 ${ratio.toFixed(2)}x（手册推荐 ≤${m[8]}x）`;
+      if (ratio > m[8]) head += ' ⚠ 超推荐惯量比，整定会困难';
+    }
+    rows.push(['', head + '）']);
+    if (dist > 0) cableLines(m, dist, 'A1', 'H', brake).lines
+      .forEach(r => rows.push([r[0], '　' + r[1]]));
+  });
+  rows.push(['','注：峰值转矩、负载率、再生能量要按实际运动曲线再核。']);
+  show('s_out', rows);
+}
 
 function run() {
-  const motor = document.getElementById('motor').value;
+  const m = byBase[sel.value];
   const d = parseFloat(document.getElementById('distance').value);
   const lead = document.getElementById('lead').value;
   const flex = document.getElementById('flex').value;
   const brake = document.getElementById('brake').checked;
-  const series = motor.startsWith('HG-SR') ? 'SR' : 'KR';
-  let lines = [`电机 ${motor}，推荐放大器 ${AMP[motor]}`];
-  let ok = true;
-
-  if (!(d > 0)) { show([['err','距离要填正数']]); return; }
-  if (d > 50) {
-    show([['err', `✗ ${d} 米超过编码器线 50 米上限，没有这种成品线（55M/65M/70M 型号不存在）。`],
-          ['', '办法：放大器挪近，或放大器进远程小柜、主柜到小柜走 SSCNET 光纤（单段也最长 50 米，可级联）。']]);
-    return;
-  }
-  const enc = pick(J3ENS[flex], d);
-  if (!enc) {
-    show([['err', `✗ MR-J3ENSCBL-${flex} 没有能覆盖 ${d} 米的长度（只有 ${J3ENS[flex].join('/')} 米）。`],
-          ['', flex === 'L' ? '标准型最长 30 米，40/50 米要用 -H 高弯曲型。' : '']]);
-    return;
-  }
-  lines.push(`编码器线：MR-J3ENSCBL${enc}M-${flex}（IP67）`);
-  if (series === 'KR') {
-    lines.push(`电机侧短线：MR-J3JSCBL03M-${lead}-L（0.3 米，KR 必须配）`);
-    const p = pick(PWS1, d);
-    if (p) {
-      lines.push(`动力线：MR-PWS1CBL${p}M-${lead}-${flex}`);
-      if (brake) lines.push(`抱闸线：MR-BKS1CBL${p}M-${lead}-${flex}`);
-    } else {
-      lines.push(`⚠ 动力/抱闸成品线只有 2/5/10 米，${d} 米须自制（按手册接头组件），不存在更长的成品型号；长距离注意压降。`);
-    }
-  } else {
-    lines.push('动力线：自制 + 接头组件 MR-PWCNS4（线规 2~3.5mm²，抱闸含在同一接头里，无单独抱闸线）');
-  }
-  show([['ok','✓ 选型成立'], ...lines.map(t => [t.startsWith('⚠') ? 'warn' : '', t])]);
+  const res = cableLines(m, d, lead, flex, brake);
+  const head = res.ok
+    ? [['ok', `✓ ${m[0]}（${m[4]}W/${m[3]}）推荐放大器 ${m[2]}，线缆选型成立`]]
+    : [];
+  show('out', [...head, ...res.lines]);
 }
 
 function checkModel() {
   const m = document.getElementById('model').value.trim().toUpperCase();
   const rules = [
     [/^MR-J3ENSCBL(\d+)M-([LH])$/, J3ENS],
+    [/^MR-EKCBL(\d+)M-([LH])$/, {L:[20,30],H:[20,30,40,50]}],
+    [/^MR-J3ENCBL(\d+)M-A[12]-([LH])$/, {L:[2,5,10],H:[2,5,10]}],
+    [/^MR-ENECBL(\d+)M-H-MTH$/, {H:ENECBL}],
     [/^MR-PWS1CBL(\d+)M-A[12]-([LH])$/, {L:PWS1,H:PWS1}],
     [/^MR-BKS1CBL(\d+)M-A[12]-([LH])$/, {L:BKS1,H:BKS1}],
   ];
   for (const [re, lens] of rules) {
     const hit = m.match(re);
     if (hit) {
-      const valid = lens[hit[2]];
-      if (valid.includes(parseInt(hit[1]))) show([['ok', `✓ ${m} 存在（手册长度选项内）`]]);
-      else show([['err', `✗ ${m} 不存在：这个系列只有 ${valid.join('/')} 米。`]]);
+      const valid = lens[hit[2] || 'H'];
+      if (valid.includes(parseInt(hit[1]))) {
+        const rows = [['ok', `✓ ${m} 存在（手册长度选项内）`]];
+        if (m.startsWith('MR-EKCBL') && [30,40,50].includes(parseInt(hit[1])))
+          rows.push(['warn','⚠ 4线式：放大器参数要设 4线式编码器（[Pr. PC04]），否则报 AL.16。']);
+        show('out', rows);
+      } else show('out', [['err', `✗ ${m} 不存在：这个系列只有 ${valid.join('/')} 米。`]]);
       return;
     }
   }
-  if (['MR-J3JSCBL03M-A1-L','MR-J3JSCBL03M-A2-L','MR-PWCNS4'].includes(m)) {
-    show([['ok', `✓ ${m} 存在`]]); return;
-  }
-  show([['warn', `? ${m} 不在本工具数据库里，无法确认存在。先按“可能是编的型号”处理，对照手册再下单。`]]);
+  const exact = ['MR-J3JSCBL03M-A1-L','MR-J3JSCBL03M-A2-L','MR-J3JCBL03M-A1-L',
+    'MR-J3JCBL03M-A2-L','MR-PWS2CBL03M-A1-L','MR-PWS2CBL03M-A2-L',
+    'MR-BKS2CBL03M-A1-L','MR-BKS2CBL03M-A2-L','MR-PWCNS3','MR-PWCNS4',
+    'MR-PWCNS5','MR-BKCNS1','MR-BKCNS1A','MR-BKCNS2','MR-BKCNS2A','MR-BKCN',
+    'MR-PWCNF','MR-ECNM','MR-J3SCNS','MR-J3SCNSA','MR-ENCNS2','MR-ENCNS2A',
+    'MR-ENECNS','MR-BAT6V1BJ','MR-BT6VCBL03M'];
+  if (exact.includes(m)) { show('out', [['ok', `✓ ${m} 存在（手册接线选件）`]]); return; }
+  show('out', [['warn', `? ${m} 不在本工具数据库里，无法确认存在。先按“可能是编的型号”处理，对照手册再下单。`]]);
 }
 
-function show(rows) {
-  document.getElementById('out').innerHTML =
-    rows.filter(r => r[1]).map(r => `<div class="${r[0]}">${r[1]}</div>`).join('');
+function show(id, rows) {
+  document.getElementById(id).innerHTML =
+    rows.filter(r => r[1]).map(r =>
+      `<div class="${r[0]}">${r[1].replace(/&/g,'&amp;').replace(/</g,'&lt;')}</div>`).join('');
 }
 </script>
 </body>

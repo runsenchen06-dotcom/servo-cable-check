@@ -1,6 +1,7 @@
-"""servo-cable-check: deterministic Mitsubishi HG servo cable checks."""
+"""servo-cable-check: deterministic Mitsubishi HG servo selection and cable checks."""
 
-from .core import Result, check_cable_model, check_selection
+from .core import MOTORS, Result, check_cable_model, check_selection, select_motor
 
-__version__ = "0.1.0"
-__all__ = ["Result", "check_cable_model", "check_selection", "__version__"]
+__version__ = "0.2.0"
+__all__ = ["MOTORS", "Result", "check_cable_model", "check_selection",
+           "select_motor", "__version__"]

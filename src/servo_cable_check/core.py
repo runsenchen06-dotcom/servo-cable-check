@@ -1,14 +1,13 @@
-"""Deterministic checks for Mitsubishi HG-series servo cable selections.
+"""Deterministic Mitsubishi HG-series servo selection and cable checks.
 
-Scope of v0.1 (deliberately narrow, every rule traceable to a manual page):
-  * Amplifier combinations verified for HG-KR43, HG-KR73, HG-SR1024,
-    HG-SR1524 (HG-series technical manual, combination tables).
-  * Cable rules at series level for HG-KR / HG-MR / HG-SR from chapter 5
-    (wiring options) of the same manual. Printed page numbers are cited
-    in docs/data-sources.md.
+Data scope (v0.2): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
+HG-series technical manual (Vol.3), with ratings, recommended MR-J4
+amplifier, recommended load inertia ratio, and the corresponding
+encoder / power / brake cables and connector kits from chapter 5.
+Printed page numbers are cited in docs/data-sources.md.
 
-Anything outside this scope returns "unknown / not in database" instead
-of guessing. That is the point of the tool: part numbers must not be
+Anything outside this scope returns "cannot be confirmed" instead of
+guessing. That is the point of the tool: part numbers must not be
 hallucinated.
 """
 
@@ -17,28 +16,130 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-# --- Verified data -------------------------------------------------------
-
-# motor base model -> (series, recommended amplifier base, voltage class)
-KNOWN_MOTORS = {
-    "HG-KR43": ("HG-KR", "MR-J4-40B", "200V"),
-    "HG-KR73": ("HG-KR", "MR-J4-70B", "200V"),
-    "HG-SR1024": ("HG-SR", "MR-J4-100B4", "400V"),
-    "HG-SR1524": ("HG-SR", "MR-J4-200B4", "400V"),
+# --- Verified motor data -------------------------------------------------
+# base model -> ratings and cable group. Inertia in x10^-4 kg*m^2 as
+# printed in the manual. brake_inertia_1e4 is None where the manual
+# offers no brake variant. Sources: specs p.6-3, p.7-4, p.7-5,
+# p.8-9..p.8-14; combinations p.6-2, p.7-2, p.7-3, p.8-2..p.8-8;
+# cable groups ch.5 option table p.5-5..p.5-10.
+MOTORS = {
+    'HG-MR053': {'series': 'HG-MR', 'amplifier': 'MR-J4-10B', 'voltage': '200V', 'output_w': 50, 'rated_torque_nm': 0.16, 'max_torque_nm': 0.48, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.0162, 'brake_inertia_1e4': 0.0224, 'inertia_ratio_limit': 35, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-KR053': {'series': 'HG-KR', 'amplifier': 'MR-J4-10B', 'voltage': '200V', 'output_w': 50, 'rated_torque_nm': 0.16, 'max_torque_nm': 0.56, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.045, 'brake_inertia_1e4': 0.0472, 'inertia_ratio_limit': 17, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-MR13': {'series': 'HG-MR', 'amplifier': 'MR-J4-10B', 'voltage': '200V', 'output_w': 100, 'rated_torque_nm': 0.32, 'max_torque_nm': 0.95, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.03, 'brake_inertia_1e4': 0.0362, 'inertia_ratio_limit': 32, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-KR13': {'series': 'HG-KR', 'amplifier': 'MR-J4-10B', 'voltage': '200V', 'output_w': 100, 'rated_torque_nm': 0.32, 'max_torque_nm': 1.1, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.0777, 'brake_inertia_1e4': 0.0837, 'inertia_ratio_limit': 17, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-MR23': {'series': 'HG-MR', 'amplifier': 'MR-J4-20B', 'voltage': '200V', 'output_w': 200, 'rated_torque_nm': 0.64, 'max_torque_nm': 1.9, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.0865, 'brake_inertia_1e4': 0.109, 'inertia_ratio_limit': 32, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-KR23': {'series': 'HG-KR', 'amplifier': 'MR-J4-20B', 'voltage': '200V', 'output_w': 200, 'rated_torque_nm': 0.64, 'max_torque_nm': 2.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.221, 'brake_inertia_1e4': 0.243, 'inertia_ratio_limit': 26, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-MR43': {'series': 'HG-MR', 'amplifier': 'MR-J4-40B', 'voltage': '200V', 'output_w': 400, 'rated_torque_nm': 1.3, 'max_torque_nm': 3.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.142, 'brake_inertia_1e4': 0.164, 'inertia_ratio_limit': 32, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-KR43': {'series': 'HG-KR', 'amplifier': 'MR-J4-40B', 'voltage': '200V', 'output_w': 400, 'rated_torque_nm': 1.3, 'max_torque_nm': 4.5, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.371, 'brake_inertia_1e4': 0.393, 'inertia_ratio_limit': 25, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-MR73': {'series': 'HG-MR', 'amplifier': 'MR-J4-70B', 'voltage': '200V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 0.586, 'brake_inertia_1e4': 0.694, 'inertia_ratio_limit': 32, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-KR73': {'series': 'HG-KR', 'amplifier': 'MR-J4-70B', 'voltage': '200V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 8.4, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 1.26, 'brake_inertia_1e4': 1.37, 'inertia_ratio_limit': 17, 'encoder': 'j3ens', 'power_kit': None, 'brake_kit': None, 'brake_available': True},
+    'HG-SR51': {'series': 'HG-SR', 'amplifier': 'MR-J4-60B', 'voltage': '200V', 'output_w': 500, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 11.6, 'brake_inertia_1e4': 13.8, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR81': {'series': 'HG-SR', 'amplifier': 'MR-J4-100B', 'voltage': '200V', 'output_w': 850, 'rated_torque_nm': 8.1, 'max_torque_nm': 24.4, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 16.0, 'brake_inertia_1e4': 18.2, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR121': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 1200, 'rated_torque_nm': 11.5, 'max_torque_nm': 34.4, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 46.8, 'brake_inertia_1e4': 56.5, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR201': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 2000, 'rated_torque_nm': 19.1, 'max_torque_nm': 57.3, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 78.6, 'brake_inertia_1e4': 88.2, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR301': {'series': 'HG-SR', 'amplifier': 'MR-J4-350B', 'voltage': '200V', 'output_w': 3000, 'rated_torque_nm': 28.6, 'max_torque_nm': 85.9, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 99.7, 'brake_inertia_1e4': 109, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR421': {'series': 'HG-SR', 'amplifier': 'MR-J4-500B', 'voltage': '200V', 'output_w': 4200, 'rated_torque_nm': 40.1, 'max_torque_nm': 120, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 151, 'brake_inertia_1e4': 161, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR52': {'series': 'HG-SR', 'amplifier': 'MR-J4-60B', 'voltage': '200V', 'output_w': 500, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 7.26, 'brake_inertia_1e4': 9.48, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR102': {'series': 'HG-SR', 'amplifier': 'MR-J4-100B', 'voltage': '200V', 'output_w': 1000, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 11.6, 'brake_inertia_1e4': 13.8, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR152': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 1500, 'rated_torque_nm': 7.2, 'max_torque_nm': 21.5, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 16.0, 'brake_inertia_1e4': 18.2, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR202': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 2000, 'rated_torque_nm': 9.5, 'max_torque_nm': 28.6, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 46.8, 'brake_inertia_1e4': 56.5, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR352': {'series': 'HG-SR', 'amplifier': 'MR-J4-350B', 'voltage': '200V', 'output_w': 3500, 'rated_torque_nm': 16.7, 'max_torque_nm': 50.1, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 78.6, 'brake_inertia_1e4': 88.2, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR502': {'series': 'HG-SR', 'amplifier': 'MR-J4-500B', 'voltage': '200V', 'output_w': 5000, 'rated_torque_nm': 23.9, 'max_torque_nm': 71.6, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 99.7, 'brake_inertia_1e4': 109, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR702': {'series': 'HG-SR', 'amplifier': 'MR-J4-700B', 'voltage': '200V', 'output_w': 7000, 'rated_torque_nm': 33.4, 'max_torque_nm': 100, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 151, 'brake_inertia_1e4': 161, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR524': {'series': 'HG-SR', 'amplifier': 'MR-J4-60B4', 'voltage': '400V', 'output_w': 500, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 7.26, 'brake_inertia_1e4': 9.48, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR1024': {'series': 'HG-SR', 'amplifier': 'MR-J4-100B4', 'voltage': '400V', 'output_w': 1000, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 11.6, 'brake_inertia_1e4': 13.8, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR1524': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B4', 'voltage': '400V', 'output_w': 1500, 'rated_torque_nm': 7.2, 'max_torque_nm': 21.5, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 16.0, 'brake_inertia_1e4': 18.2, 'inertia_ratio_limit': 17, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR2024': {'series': 'HG-SR', 'amplifier': 'MR-J4-200B4', 'voltage': '400V', 'output_w': 2000, 'rated_torque_nm': 9.5, 'max_torque_nm': 28.6, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 46.8, 'brake_inertia_1e4': 56.5, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR3524': {'series': 'HG-SR', 'amplifier': 'MR-J4-350B4', 'voltage': '400V', 'output_w': 3500, 'rated_torque_nm': 16.7, 'max_torque_nm': 50.1, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 78.6, 'brake_inertia_1e4': 88.2, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR5024': {'series': 'HG-SR', 'amplifier': 'MR-J4-500B4', 'voltage': '400V', 'output_w': 5000, 'rated_torque_nm': 23.9, 'max_torque_nm': 71.6, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 99.7, 'brake_inertia_1e4': 109, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-SR7024': {'series': 'HG-SR', 'amplifier': 'MR-J4-700B4', 'voltage': '400V', 'output_w': 7000, 'rated_torque_nm': 33.4, 'max_torque_nm': 100, 'rated_speed_rpm': 2000, 'max_speed_rpm': 3000, 'inertia_1e4': 151, 'brake_inertia_1e4': 161, 'inertia_ratio_limit': 15, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR53': {'series': 'HG-JR', 'amplifier': 'MR-J4-60B', 'voltage': '200V', 'output_w': 500, 'rated_torque_nm': 1.6, 'max_torque_nm': 4.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 1.52, 'brake_inertia_1e4': 2.02, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR534': {'series': 'HG-JR', 'amplifier': 'MR-J4-60B4', 'voltage': '400V', 'output_w': 500, 'rated_torque_nm': 1.6, 'max_torque_nm': 4.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 1.52, 'brake_inertia_1e4': 2.02, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR73': {'series': 'HG-JR', 'amplifier': 'MR-J4-70B', 'voltage': '200V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.09, 'brake_inertia_1e4': 2.59, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR734': {'series': 'HG-JR', 'amplifier': 'MR-J4-70B4', 'voltage': '400V', 'output_w': 750, 'rated_torque_nm': 2.4, 'max_torque_nm': 7.2, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.09, 'brake_inertia_1e4': 2.59, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR103': {'series': 'HG-JR', 'amplifier': 'MR-J4-100B', 'voltage': '200V', 'output_w': 1000, 'rated_torque_nm': 3.2, 'max_torque_nm': 9.6, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.65, 'brake_inertia_1e4': 3.15, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR1034': {'series': 'HG-JR', 'amplifier': 'MR-J4-100B4', 'voltage': '400V', 'output_w': 1000, 'rated_torque_nm': 3.2, 'max_torque_nm': 9.6, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 2.65, 'brake_inertia_1e4': 3.15, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR153': {'series': 'HG-JR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 1500, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 3.79, 'brake_inertia_1e4': 4.29, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR1534': {'series': 'HG-JR', 'amplifier': 'MR-J4-200B4', 'voltage': '400V', 'output_w': 1500, 'rated_torque_nm': 4.8, 'max_torque_nm': 14.3, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 3.79, 'brake_inertia_1e4': 4.29, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR203': {'series': 'HG-JR', 'amplifier': 'MR-J4-200B', 'voltage': '200V', 'output_w': 2000, 'rated_torque_nm': 6.4, 'max_torque_nm': 19.1, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 4.92, 'brake_inertia_1e4': 5.42, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR2034': {'series': 'HG-JR', 'amplifier': 'MR-J4-200B4', 'voltage': '400V', 'output_w': 2000, 'rated_torque_nm': 6.4, 'max_torque_nm': 19.1, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 4.92, 'brake_inertia_1e4': 5.42, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR353': {'series': 'HG-JR', 'amplifier': 'MR-J4-350B', 'voltage': '200V', 'output_w': 3300, 'rated_torque_nm': 10.5, 'max_torque_nm': 32.0, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 13.2, 'brake_inertia_1e4': 15.4, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR3534': {'series': 'HG-JR', 'amplifier': 'MR-J4-350B4', 'voltage': '400V', 'output_w': 3300, 'rated_torque_nm': 10.5, 'max_torque_nm': 32.0, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 13.2, 'brake_inertia_1e4': 15.4, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR503': {'series': 'HG-JR', 'amplifier': 'MR-J4-500B', 'voltage': '200V', 'output_w': 5000, 'rated_torque_nm': 15.9, 'max_torque_nm': 47.7, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 19.0, 'brake_inertia_1e4': 21.2, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS5', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR5034': {'series': 'HG-JR', 'amplifier': 'MR-J4-500B4', 'voltage': '400V', 'output_w': 5000, 'rated_torque_nm': 15.9, 'max_torque_nm': 47.7, 'rated_speed_rpm': 3000, 'max_speed_rpm': 6000, 'inertia_1e4': 19.0, 'brake_inertia_1e4': 21.2, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS4', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR703': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B', 'voltage': '200V', 'output_w': 7000, 'rated_torque_nm': 22.3, 'max_torque_nm': 66.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 5000, 'inertia_1e4': 43.3, 'brake_inertia_1e4': 52.9, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR7034': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B4', 'voltage': '400V', 'output_w': 7000, 'rated_torque_nm': 22.3, 'max_torque_nm': 66.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 5000, 'inertia_1e4': 43.3, 'brake_inertia_1e4': 52.9, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR903': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB', 'voltage': '200V', 'output_w': 9000, 'rated_torque_nm': 28.6, 'max_torque_nm': 85.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 5000, 'inertia_1e4': 55.8, 'brake_inertia_1e4': 65.4, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR9034': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB4', 'voltage': '400V', 'output_w': 9000, 'rated_torque_nm': 28.6, 'max_torque_nm': 85.8, 'rated_speed_rpm': 3000, 'max_speed_rpm': 5000, 'inertia_1e4': 55.8, 'brake_inertia_1e4': 65.4, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'j3ens', 'brake_kit': 'MR-BKCNS1', 'brake_available': True},
+    'HG-JR701M': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B', 'voltage': '200V', 'output_w': 7000, 'rated_torque_nm': 44.6, 'max_torque_nm': 134, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 176, 'brake_inertia_1e4': 196, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR701M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B4', 'voltage': '400V', 'output_w': 7000, 'rated_torque_nm': 44.6, 'max_torque_nm': 134, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 176, 'brake_inertia_1e4': 196, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR11K1M': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB', 'voltage': '200V', 'output_w': 11000, 'rated_torque_nm': 70.0, 'max_torque_nm': 210, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 220, 'brake_inertia_1e4': 240, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR11K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB4', 'voltage': '400V', 'output_w': 11000, 'rated_torque_nm': 70.0, 'max_torque_nm': 210, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 220, 'brake_inertia_1e4': 240, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR15K1M': {'series': 'HG-JR', 'amplifier': 'MR-J4-15KB', 'voltage': '200V', 'output_w': 15000, 'rated_torque_nm': 95.5, 'max_torque_nm': 286, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 315, 'brake_inertia_1e4': 336, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR15K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-15KB4', 'voltage': '400V', 'output_w': 15000, 'rated_torque_nm': 95.5, 'max_torque_nm': 286, 'rated_speed_rpm': 1500, 'max_speed_rpm': 3000, 'inertia_1e4': 315, 'brake_inertia_1e4': 336, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR22K1M': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB', 'voltage': '200V', 'output_w': 22000, 'rated_torque_nm': 140, 'max_torque_nm': 420, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 489, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR22K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB4', 'voltage': '400V', 'output_w': 22000, 'rated_torque_nm': 140, 'max_torque_nm': 420, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 489, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR30K1M': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU30KB', 'voltage': '200V', 'output_w': 30000, 'rated_torque_nm': 191, 'max_torque_nm': 573, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 627, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR30K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU30KB4', 'voltage': '400V', 'output_w': 30000, 'rated_torque_nm': 191, 'max_torque_nm': 573, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 627, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR37K1M': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU37KB', 'voltage': '200V', 'output_w': 37000, 'rated_torque_nm': 236, 'max_torque_nm': 707, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 764, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR37K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU37KB4', 'voltage': '400V', 'output_w': 37000, 'rated_torque_nm': 236, 'max_torque_nm': 707, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 764, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR45K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU45KB4', 'voltage': '400V', 'output_w': 45000, 'rated_torque_nm': 286, 'max_torque_nm': 859, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 1377, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR55K1M4': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU55KB4', 'voltage': '400V', 'output_w': 55000, 'rated_torque_nm': 350, 'max_torque_nm': 1050, 'rated_speed_rpm': 1500, 'max_speed_rpm': 2500, 'inertia_1e4': 1637, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR601': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B', 'voltage': '200V', 'output_w': 6000, 'rated_torque_nm': 57.3, 'max_torque_nm': 172, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 176, 'brake_inertia_1e4': 196, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR6014': {'series': 'HG-JR', 'amplifier': 'MR-J4-700B4', 'voltage': '400V', 'output_w': 6000, 'rated_torque_nm': 57.3, 'max_torque_nm': 172, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 176, 'brake_inertia_1e4': 196, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR801': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB', 'voltage': '200V', 'output_w': 8000, 'rated_torque_nm': 76.4, 'max_torque_nm': 229, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 220, 'brake_inertia_1e4': 240, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR8014': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB4', 'voltage': '400V', 'output_w': 8000, 'rated_torque_nm': 76.4, 'max_torque_nm': 229, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 220, 'brake_inertia_1e4': 240, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR12K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB', 'voltage': '200V', 'output_w': 12000, 'rated_torque_nm': 115, 'max_torque_nm': 345, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 315, 'brake_inertia_1e4': 336, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR12K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-11KB4', 'voltage': '400V', 'output_w': 12000, 'rated_torque_nm': 115, 'max_torque_nm': 345, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 315, 'brake_inertia_1e4': 336, 'inertia_ratio_limit': 10, 'power_kit': 'MR-PWCNS3', 'encoder': 'enecbl', 'brake_kit': 'MR-BKCN', 'brake_available': True},
+    'HG-JR15K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-15KB', 'voltage': '200V', 'output_w': 15000, 'rated_torque_nm': 143, 'max_torque_nm': 429, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 489, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR15K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-15KB4', 'voltage': '400V', 'output_w': 15000, 'rated_torque_nm': 143, 'max_torque_nm': 429, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 489, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR20K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB', 'voltage': '200V', 'output_w': 20000, 'rated_torque_nm': 191, 'max_torque_nm': 573, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 627, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR20K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB4', 'voltage': '400V', 'output_w': 20000, 'rated_torque_nm': 191, 'max_torque_nm': 573, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 627, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR25K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB', 'voltage': '200V', 'output_w': 25000, 'rated_torque_nm': 239, 'max_torque_nm': 717, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 764, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR25K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-22KB4', 'voltage': '400V', 'output_w': 25000, 'rated_torque_nm': 239, 'max_torque_nm': 717, 'rated_speed_rpm': 1000, 'max_speed_rpm': 2000, 'inertia_1e4': 764, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR30K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU30KB', 'voltage': '200V', 'output_w': 30000, 'rated_torque_nm': 286, 'max_torque_nm': 858, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 1377, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR30K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU30KB4', 'voltage': '400V', 'output_w': 30000, 'rated_torque_nm': 286, 'max_torque_nm': 858, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 1377, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR37K1': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU37KB', 'voltage': '200V', 'output_w': 37000, 'rated_torque_nm': 353, 'max_torque_nm': 1059, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 1637, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
+    'HG-JR37K14': {'series': 'HG-JR', 'amplifier': 'MR-J4-DU37KB4', 'voltage': '400V', 'output_w': 37000, 'rated_torque_nm': 353, 'max_torque_nm': 1059, 'rated_speed_rpm': 1000, 'max_speed_rpm': 1500, 'inertia_1e4': 1637, 'brake_inertia_1e4': None, 'inertia_ratio_limit': 10, 'power_kit': 'terminal-box', 'encoder': 'enecbl', 'brake_kit': None, 'brake_available': False},
 }
 
-# Encoder cable MR-J3ENSCBL□M-_  (manual printed p.5-19)
+# Encoder cables (ch.5): MR-J3ENSCBL p.5-19, MR-EKCBL p.5-13,
+# MR-J3ENCBL direct p.5-12, MR-ENECBL_-H-MTH p.5-22.
 J3ENS_LENGTHS = {"L": [2, 5, 10, 20, 30], "H": [2, 5, 10, 20, 30, 40, 50]}
-# Encoder cable MR-EKCBL□M-_  (p.5-13); 30/40/50 m are 4-wire type
 EKCBL_LENGTHS = {"L": [20, 30], "H": [20, 30, 40, 50]}
-EKCBL_4WIRE_LENGTHS = {30, 40, 50}
-# Motor power / brake cables for HG-MR & HG-KR (p.5-28 / p.5-31)
+EKCBL_4WIRE_LENGTHS = {30, 40, 50}  # 4-wire type, set [Pr. PC04] or AL.16
+J3ENC_LENGTHS = [2, 5, 10]
+ENECBL_LENGTHS = [2, 5, 10, 20, 30, 40, 50]
+# Finished power / brake cables for HG-MR & HG-KR (p.5-28 / p.5-31)
 PWS1_LENGTHS = [2, 5, 10]
 BKS1_LENGTHS = [2, 5, 10]
-# SR power connector kit MR-PWCNS4 verified for these motors (p.5-7)
-PWCNS4_MOTORS = {"HG-SR1024", "HG-SR1524"}
-
 ENCODER_MAX_M = 50
+
+# Power connector kits for self-fabricated power cables (p.5-7, p.5-8)
+POWER_KITS = {
+    "MR-PWCNS4": "wire 2-3.5 mm2 (AWG14-12), cable OD 10.5-14.1 mm, IP67",
+    "MR-PWCNS5": "wire 5.5-8 mm2 (AWG10-8), cable OD 12.5-16 mm, IP67",
+    "MR-PWCNS3": "wire 14-22 mm2 (AWG6-4), cable OD 22-23.8 mm, IP67",
+}
+# Brake connector kits (p.5-8, p.5-9); straight plug, angle variants exist
+BRAKE_KITS = {
+    "MR-BKCNS1": "straight plug; angle variant MR-BKCNS1A, screw-lock "
+                  "variants MR-BKCNS2 / MR-BKCNS2A, IP67",
+    "MR-BKCN": "wire 0.3-1.25 mm2 (AWG22-16), cable OD 5-8.3 mm, IP65",
+}
+# Encoder connector kits for self-fabricated encoder cables (p.5-16,
+# p.5-22, p.5-25) and absolute-position battery (p.5-25, diagrams
+# p.5-2 / p.5-3). The battery in this manual is MR-BAT6V1BJ; the
+# MR-BAT6V1SET set is not listed in this manual.
+ENCODER_KITS = {
+    "j3ens-kr": "MR-ECNM (for MR-EKCBL-type self-fabricated cable)",
+    "j3ens": "MR-J3SCNS (one-touch) / MR-ENCNS2 (screw-lock); "
+             "angle variants MR-J3SCNSA / MR-ENCNS2A",
+    "enecbl": "MR-ENECNS",
+}
+BATTERY_NOTE = ("absolute-position battery MR-BAT6V1BJ on amplifier CN4; "
+                "optional relay cable MR-BT6VCBL03M (0.3 m) keeps "
+                "absolute data when the encoder cable is unplugged")
 
 
 @dataclass
@@ -48,39 +149,46 @@ class Result:
     warnings: list[str] = field(default_factory=list)
     items: list[dict] = field(default_factory=list)  # {role, model, note}
     notes: list[str] = field(default_factory=list)
+    candidates: list[dict] = field(default_factory=list)  # select_motor
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "ok": self.ok,
             "errors": self.errors,
             "warnings": self.warnings,
             "items": self.items,
             "notes": self.notes,
         }
+        if self.candidates:
+            d["candidates"] = self.candidates
+        return d
 
 
-def _motor_base(motor: str) -> str:
-    """HG-KR43BJK -> HG-KR43 ; HG-SR1524B -> HG-SR1524."""
+def motor_base(motor: str) -> str | None:
+    """HG-KR43BJK -> HG-KR43 ; HG-JR12K14B -> HG-JR12K14 (longest match)."""
     m = motor.strip().upper()
-    for base in KNOWN_MOTORS:
+    for base in sorted(MOTORS, key=len, reverse=True):
         if m.startswith(base):
             return base
-    return m
-
-
-def _series(motor: str) -> str | None:
-    m = motor.strip().upper()
-    for s in ("HG-KR", "HG-MR", "HG-SR"):
-        if m.startswith(s):
-            return s
     return None
 
 
 def _amplifier_base(amp: str) -> str:
-    """MR-J4-40B-RJ010 -> MR-J4-40B (variant suffixes not checked in v0.1)."""
+    """MR-J4-40B-RJ010 -> MR-J4-40B (variant suffixes not checked)."""
     a = amp.strip().upper()
-    a = re.sub(r"-(RJ010|RJ020|RJ|GF)$", "", a)
-    return a
+    return re.sub(r"-(RJ010|RJ020|RJ|GF)$", "", a)
+
+
+def _acceptable_amplifiers(motor: dict) -> set[str]:
+    """Standard B type plus A/GF types of the same capacity (combination
+    tables list all three); 100 V '1' variants for HG-MR/HG-KR."""
+    rec = motor["amplifier"]
+    out = {rec}
+    for suffix in ("A", "GF"):
+        out.add(re.sub(r"B(4?)$", suffix + r"\1", rec))
+    if motor["series"] in ("HG-MR", "HG-KR"):
+        out |= {a + "1" for a in list(out)}
+    return out
 
 
 def _pick(lengths: list[int], distance: float) -> int | None:
@@ -97,21 +205,23 @@ def check_selection(
     brake: bool = False,
     lead: str = "A1",          # A1 load-side, A2 opposite-load-side (KR/MR)
     flex: str = "H",           # H high-flex-life, L standard
-    encoder_route: str = "j3ens",  # "j3ens" or "ekcbl" (KR/MR only)
+    encoder_route: str = "j3ens",  # "j3ens", "ekcbl" or "direct" (KR/MR)
 ) -> Result:
     r = Result(ok=True)
-    base = _motor_base(motor)
-    series = _series(motor)
+    base = motor_base(motor)
     lead = lead.upper()
     flex = flex.upper()
 
-    if series is None:
+    if base is None:
         r.ok = False
         r.errors.append(
-            f"Motor {motor!r} is outside v0.1 scope (HG-KR / HG-MR / HG-SR only). "
-            "No selection was generated rather than guessing."
+            f"Motor {motor!r} is not in the database (HG-MR / HG-KR / "
+            "HG-SR / HG-JR from the HG manual), so its cables cannot be "
+            "confirmed. No selection was generated rather than guessing."
         )
         return r
+    m = MOTORS[base]
+    series = m["series"]
     if lead not in ("A1", "A2"):
         r.ok = False
         r.errors.append("lead must be A1 (load-side) or A2 (opposite-load-side).")
@@ -124,30 +234,42 @@ def check_selection(
         r.ok = False
         r.errors.append("distance_m must be positive.")
         return r
-
-    # Amplifier combination (only where verified)
-    if base in KNOWN_MOTORS:
-        _, recommended, voltage = KNOWN_MOTORS[base]
-        r.notes.append(f"{base}: {voltage} class, recommended amplifier {recommended}.")
-        if amplifier:
-            if _amplifier_base(amplifier) == recommended:
-                r.notes.append(f"Amplifier {amplifier} matches the verified combination.")
-                if amplifier.strip().upper() != recommended:
-                    r.warnings.append(
-                        "Amplifier variant suffix (-RJ/-GF/...) was not checked in v0.1; "
-                        "confirm the variant against the manual."
-                    )
-            else:
-                r.ok = False
-                r.errors.append(
-                    f"Amplifier {amplifier} does not match {base}; "
-                    f"verified combination is {recommended}."
-                )
-    elif amplifier:
-        r.warnings.append(
-            f"Amplifier combination for {motor} is not in the v0.1 database; "
-            "cable rules below are series-level only. Verify the pairing in the manual."
+    if brake and not m["brake_available"]:
+        r.ok = False
+        r.errors.append(
+            f"{base} has no electromagnetic-brake variant in the manual "
+            "(HG-JR 1500 r/min from 22 kW and 1000 r/min from 15 kW). "
+            "Choose a smaller frame or an external brake."
         )
+        return r
+
+    r.notes.append(
+        f"{base}: {m['output_w']} W, rated {m['rated_torque_nm']:g} N·m "
+        f"at {m['rated_speed_rpm']} r/min, {m['voltage']} class, "
+        f"recommended amplifier {m['amplifier']}."
+    )
+    if amplifier:
+        given = _amplifier_base(amplifier)
+        if given in _acceptable_amplifiers(m):
+            r.notes.append(f"Amplifier {amplifier} matches the manual combination.")
+            if amplifier.strip().upper() != given:
+                r.warnings.append(
+                    "Amplifier variant suffix (-RJ/-GF/...) was not checked; "
+                    "confirm the variant against the manual."
+                )
+            if given.endswith("1") and series in ("HG-MR", "HG-KR"):
+                r.notes.append("100 V class amplifier variant.")
+        else:
+            r.ok = False
+            extra = ""
+            if series == "HG-JR" and m["rated_speed_rpm"] == 3000:
+                extra = (" (A one-size-larger amplifier is listed for "
+                         "400% max torque; see combination table.)")
+            r.errors.append(
+                f"Amplifier {amplifier} does not match {base}; "
+                f"manual combination is {m['amplifier']} "
+                f"(A/B/GF types of the same capacity).{extra}"
+            )
 
     # Encoder cable
     if distance_m > ENCODER_MAX_M:
@@ -162,9 +284,9 @@ def check_selection(
         return r
 
     if encoder_route == "ekcbl":
-        if series == "HG-SR":
+        if series not in ("HG-MR", "HG-KR"):
             r.ok = False
-            r.errors.append("MR-EKCBL route is for HG-MR/HG-KR only, not HG-SR.")
+            r.errors.append("MR-EKCBL route is for HG-MR/HG-KR only.")
             return r
         length = _pick(EKCBL_LENGTHS[flex], distance_m)
         if length is None:
@@ -174,102 +296,255 @@ def check_selection(
                 f"(available: {EKCBL_LENGTHS[flex]}). Use the MR-J3ENSCBL route."
             )
             return r
-        r.items.append({
-            "role": "encoder cable (amplifier side)",
-            "model": f"MR-EKCBL{length}M-{flex}",
-            "note": "IP20",
-        })
-        r.items.append({
-            "role": "encoder cable (motor side, 0.3 m)",
-            "model": f"MR-J3JCBL03M-{lead}-L",
-            "note": "required with MR-EKCBL",
-        })
+        r.items.append({"role": "encoder cable (amplifier side)",
+                        "model": f"MR-EKCBL{length}M-{flex}", "note": "IP20"})
+        r.items.append({"role": "encoder cable (motor side, 0.3 m)",
+                        "model": f"MR-J3JCBL03M-{lead}-L",
+                        "note": "required with MR-EKCBL"})
         if length in EKCBL_4WIRE_LENGTHS:
             r.warnings.append(
                 "This length is 4-wire type: set the amplifier parameter for 4-wire "
                 "encoder ([Pr. PC04] on MR-J4-B) or it will alarm AL.16."
             )
-    elif encoder_route == "j3ens":
-        length = _pick(J3ENS_LENGTHS[flex], distance_m)
+    elif encoder_route == "direct":
+        if series not in ("HG-MR", "HG-KR"):
+            r.ok = False
+            r.errors.append("MR-J3ENCBL direct route is for HG-MR/HG-KR only.")
+            return r
+        length = _pick(J3ENC_LENGTHS, distance_m)
         if length is None:
             r.ok = False
             r.errors.append(
-                f"No MR-J3ENSCBL-{flex} length covers {distance_m:g} m "
-                f"(available: {J3ENS_LENGTHS[flex]}). "
-                + ("The -L type stops at 30 m; use -H for 40/50 m." if flex == "L" else "")
+                f"MR-J3ENCBL direct encoder cable only goes to 10 m "
+                f"(2/5/10 m); {distance_m:g} m needs the MR-J3ENSCBL or "
+                "MR-EKCBL relay route."
             )
             return r
-        r.items.append({
-            "role": "encoder cable",
-            "model": f"MR-J3ENSCBL{length}M-{flex}",
-            "note": "IP67, 2-wire type",
-        })
-        if series in ("HG-KR", "HG-MR"):
-            r.items.append({
-                "role": "encoder cable (motor side, 0.3 m)",
-                "model": f"MR-J3JSCBL03M-{lead}-L",
-                "note": "required for HG-KR/HG-MR with MR-J3ENSCBL",
-            })
+        r.items.append({"role": "encoder cable",
+                        "model": f"MR-J3ENCBL{length}M-{lead}-{flex}",
+                        "note": "IP65, direct connection, no motor-side short cable"})
+    elif encoder_route == "j3ens":
+        if m["encoder"] == "enecbl":
+            length = _pick(ENECBL_LENGTHS, distance_m)
+            r.items.append({"role": "encoder cable",
+                            "model": f"MR-ENECBL{length}M-H-MTH",
+                            "note": "IP67, high-flex; this motor does not use "
+                                    "MR-J3ENSCBL"})
+        else:
+            length = _pick(J3ENS_LENGTHS[flex], distance_m)
+            if length is None:
+                r.ok = False
+                r.errors.append(
+                    f"No MR-J3ENSCBL-{flex} length covers {distance_m:g} m "
+                    f"(available: {J3ENS_LENGTHS[flex]}). "
+                    + ("The -L type stops at 30 m; use -H for 40/50 m."
+                       if flex == "L" else "")
+                )
+                return r
+            r.items.append({"role": "encoder cable",
+                            "model": f"MR-J3ENSCBL{length}M-{flex}",
+                            "note": "IP67"})
+            if series in ("HG-MR", "HG-KR"):
+                r.items.append({"role": "encoder cable (motor side, 0.3 m)",
+                                "model": f"MR-J3JSCBL03M-{lead}-L",
+                                "note": "required for HG-MR/HG-KR with MR-J3ENSCBL"})
     else:
         r.ok = False
-        r.errors.append("encoder_route must be 'j3ens' or 'ekcbl'.")
+        r.errors.append("encoder_route must be 'j3ens', 'ekcbl' or 'direct'.")
         return r
 
     # Power and brake
-    if series in ("HG-KR", "HG-MR"):
+    if series in ("HG-MR", "HG-KR"):
         length = _pick(PWS1_LENGTHS, distance_m)
         if length is not None:
-            r.items.append({
-                "role": "motor power cable",
-                "model": f"MR-PWS1CBL{length}M-{lead}-{flex}",
-                "note": "IP65",
-            })
+            r.items.append({"role": "motor power cable",
+                            "model": f"MR-PWS1CBL{length}M-{lead}-{flex}",
+                            "note": "IP65"})
             if brake:
-                r.items.append({
-                    "role": "brake cable",
-                    "model": f"MR-BKS1CBL{length}M-{lead}-{flex}",
-                    "note": "IP65",
-                })
+                r.items.append({"role": "brake cable",
+                                "model": f"MR-BKS1CBL{length}M-{lead}-{flex}",
+                                "note": "IP65, brake supply DC 24 V"})
         else:
             r.warnings.append(
                 f"Finished power/brake cables for {series} only go up to 10 m "
-                f"(2/5/10 m). At {distance_m:g} m they must be self-fabricated with "
-                "the connector kits in the manual; do not order a longer "
-                "MR-PWS1CBL/MR-BKS1CBL model - it does not exist. Also check "
-                "voltage drop on long runs."
+                f"(2/5/10 m). At {distance_m:g} m they must be self-fabricated; "
+                "do not order a longer MR-PWS1CBL/MR-BKS1CBL model - it does "
+                "not exist. Also check voltage drop on long runs. "
+                "0.3 m relay stubs MR-PWS2CBL03M / MR-BKS2CBL03M exist for "
+                "the relay-type wiring in the manual."
             )
-            r.items.append({
-                "role": "motor power cable",
-                "model": "self-fabricated (connector kit per manual ch.5)",
-                "note": "no finished model over 10 m",
-            })
+            r.items.append({"role": "motor power cable",
+                            "model": "self-fabricated (relay stub "
+                                     f"MR-PWS2CBL03M-{lead}-L + own cable)",
+                            "note": "no finished model over 10 m"})
             if brake:
-                r.items.append({
-                    "role": "brake cable",
-                    "model": "self-fabricated (connector kit per manual ch.5)",
-                    "note": "no finished model over 10 m",
-                })
-    else:  # HG-SR
-        if base in PWCNS4_MOTORS:
-            r.items.append({
-                "role": "motor power cable",
-                "model": "self-fabricated + MR-PWCNS4 connector kit",
-                "note": "wire 2-3.5 mm2 (AWG14-12); brake is in the same connector, "
-                        "no separate brake cable",
-            })
+                r.items.append({"role": "brake cable",
+                                "model": "self-fabricated (relay stub "
+                                         f"MR-BKS2CBL03M-{lead}-L + own cable)",
+                                "note": "no finished model over 10 m"})
+    else:
+        kit = m["power_kit"]
+        if kit == "terminal-box":
+            r.items.append({"role": "motor power cable",
+                            "model": "self-fabricated to motor terminal box",
+                            "note": "no power connector kit is listed for this "
+                                    "motor in the manual; size the cable for "
+                                    "the rated current and check voltage drop"})
+            r.items.append({"role": "cooling-fan power connector kit",
+                            "model": "MR-PWCNF",
+                            "note": BRAKE_KITS["MR-BKCN"]})
         else:
-            r.warnings.append(
-                "HG-SR power cables are self-fabricated with a connector kit; "
-                "the exact kit for this motor is not in the v0.1 database "
-                "(MR-PWCNS4 is verified only for HG-SR1024/HG-SR1524). "
-                "Check manual ch.5 before ordering."
-            )
-            r.items.append({
-                "role": "motor power cable",
-                "model": "self-fabricated (connector kit per manual ch.5)",
-                "note": "kit not verified for this motor in v0.1",
-            })
+            r.items.append({"role": "motor power cable",
+                            "model": f"self-fabricated + {kit} connector kit",
+                            "note": POWER_KITS[kit]})
+        if brake:
+            bkit = m["brake_kit"]
+            r.items.append({"role": "brake cable",
+                            "model": f"self-fabricated + {bkit} connector kit",
+                            "note": BRAKE_KITS[bkit] + "; brake supply DC 24 V"})
 
+    # Corresponding accessories (verified in ch.5)
+    kit_key = ("j3ens-kr" if series in ("HG-MR", "HG-KR")
+               else m["encoder"])
+    r.items.append({"role": "accessory: encoder connector kit "
+                            "(only if self-fabricating the encoder cable)",
+                    "model": ENCODER_KITS[kit_key].split(" (")[0],
+                    "note": ENCODER_KITS[kit_key]})
+    r.notes.append("Accessory: " + BATTERY_NOTE + ".")
+    return r
+
+
+# --- Motor / amplifier selection （选型） -----------------------------------
+
+def select_motor(
+    load_torque_nm: float | None = None,
+    required_speed_rpm: float | None = None,
+    load_inertia_kgm2: float | None = None,
+    voltage_class: str | None = None,   # "200V" or "400V"
+    series: str | None = None,          # e.g. "HG-KR"
+    brake: bool = False,
+    distance_m: float | None = None,
+    torque_margin: float = 1.0,
+    power_kw: float | None = None,
+    max_candidates: int = 5,
+) -> Result:
+    """Rank motors whose rated torque (x margin) covers the load torque
+    and whose rated speed covers the required speed, smallest first.
+
+    Give either load_torque_nm, or power_kw + required_speed_rpm
+    (torque [N·m] = 9550 x power [kW] / speed [r/min]).
+    Each candidate includes the amplifier and, when distance_m is
+    given, the full corresponding cable set from check_selection.
+    """
+    r = Result(ok=True)
+    if load_torque_nm is None and power_kw is not None \
+            and required_speed_rpm:
+        load_torque_nm = 9550.0 * power_kw / required_speed_rpm
+        r.notes.append(
+            f"Load torque from power: 9550 x {power_kw:g} kW / "
+            f"{required_speed_rpm:g} r/min = {load_torque_nm:.2f} N·m."
+        )
+    if load_torque_nm is None or load_torque_nm <= 0:
+        r.ok = False
+        r.errors.append("Give a positive load_torque_nm, or power_kw "
+                        "together with required_speed_rpm.")
+        return r
+    if required_speed_rpm is None or required_speed_rpm <= 0:
+        r.ok = False
+        r.errors.append("required_speed_rpm must be positive.")
+        return r
+    if torque_margin <= 0:
+        r.ok = False
+        r.errors.append("torque_margin must be positive.")
+        return r
+    if voltage_class is not None:
+        voltage_class = voltage_class.strip().upper().replace(" ", "")
+        if voltage_class not in ("200V", "400V"):
+            r.ok = False
+            r.errors.append('voltage_class must be "200V" or "400V".')
+            return r
+    if series is not None:
+        series = series.strip().upper()
+        if series not in ("HG-MR", "HG-KR", "HG-SR", "HG-JR"):
+            r.ok = False
+            r.errors.append("series must be HG-MR, HG-KR, HG-SR or HG-JR.")
+            return r
+
+    need_torque = load_torque_nm * torque_margin
+    pool = [(b, m) for b, m in MOTORS.items()
+            if (voltage_class is None or m["voltage"] == voltage_class)
+            and (series is None or m["series"] == series)
+            and (not brake or m["brake_available"])]
+    torque_ok = [(b, m) for b, m in pool if m["rated_torque_nm"] >= need_torque]
+    both = [(b, m) for b, m in torque_ok
+            if m["rated_speed_rpm"] >= required_speed_rpm]
+    if not both:
+        r.ok = False
+        if not pool:
+            r.errors.append("No motor matches the voltage/series/brake filters.")
+        elif not torque_ok:
+            biggest = max(pool, key=lambda x: x[1]["rated_torque_nm"])
+            r.errors.append(
+                f"No candidate: load torque x margin = {need_torque:.2f} N·m "
+                f"exceeds the largest rated torque in scope "
+                f"({biggest[0]}: {biggest[1]['rated_torque_nm']:g} N·m). "
+                "Use a gearbox, parallel axes, or a series outside this tool."
+            )
+        else:
+            fastest = max(torque_ok, key=lambda x: x[1]["rated_speed_rpm"])
+            r.errors.append(
+                f"No candidate: motors with enough torque top out at "
+                f"{fastest[1]['rated_speed_rpm']} r/min rated "
+                f"({fastest[0]}), below the required "
+                f"{required_speed_rpm:g} r/min. Rated speed is the "
+                "continuous limit; max speed is short-time only."
+            )
+        return r
+
+    both.sort(key=lambda x: (x[1]["output_w"], x[1]["rated_torque_nm"], x[0]))
+    for base, m in both[:max_candidates]:
+        rotor = (m["brake_inertia_1e4"] if brake and m["brake_inertia_1e4"]
+                 else m["inertia_1e4"]) * 1e-4
+        cand = {
+            "motor": base + ("B" if brake else ""),
+            "series": m["series"],
+            "amplifier": m["amplifier"],
+            "voltage_class": m["voltage"],
+            "rated_output_w": m["output_w"],
+            "rated_torque_nm": m["rated_torque_nm"],
+            "max_torque_nm": m["max_torque_nm"],
+            "rated_speed_rpm": m["rated_speed_rpm"],
+            "max_speed_rpm": m["max_speed_rpm"],
+            "torque_utilization_pct": round(
+                100.0 * load_torque_nm / m["rated_torque_nm"], 1),
+            "rotor_inertia_kgm2": rotor,
+            "inertia_ratio_limit": m["inertia_ratio_limit"],
+            "warnings": [],
+        }
+        if load_inertia_kgm2 is not None:
+            ratio = load_inertia_kgm2 / rotor
+            cand["inertia_ratio"] = round(ratio, 2)
+            if ratio > m["inertia_ratio_limit"]:
+                cand["warnings"].append(
+                    f"Load inertia ratio {ratio:.1f}x exceeds the manual's "
+                    f"recommended {m['inertia_ratio_limit']}x for {base}; "
+                    "expect tuning difficulty - consult the manual/vendor."
+                )
+        if distance_m is not None:
+            cables = check_selection(base, m["amplifier"],
+                                     distance_m=distance_m, brake=brake)
+            cand["cables"] = cables.to_dict()
+            if not cables.ok:
+                cand["warnings"].append(
+                    "Cable set has errors at this distance; see cables.errors."
+                )
+        r.candidates.append(cand)
+    r.notes.append(
+        f"{len(both)} motor(s) meet torque x margin and rated speed; "
+        f"showing {len(r.candidates)} smallest. Check peak torque, "
+        "duty cycle and regenerative energy for the real motion profile "
+        "before ordering."
+    )
     return r
 
 
@@ -278,6 +553,10 @@ def check_selection(
 _PATTERNS = [
     ("MR-J3ENSCBL", re.compile(r"^MR-J3ENSCBL(\d+)M-([LH])$"), J3ENS_LENGTHS),
     ("MR-EKCBL", re.compile(r"^MR-EKCBL(\d+)M-([LH])$"), EKCBL_LENGTHS),
+    ("MR-J3ENCBL", re.compile(r"^MR-J3ENCBL(\d+)M-A[12]-([LH])$"),
+     {"L": J3ENC_LENGTHS, "H": J3ENC_LENGTHS}),
+    ("MR-ENECBL", re.compile(r"^MR-ENECBL(\d+)M-H-MTH$"),
+     {"H": ENECBL_LENGTHS}),
     ("MR-PWS1CBL", re.compile(r"^MR-PWS1CBL(\d+)M-A[12]-([LH])$"),
      {"L": PWS1_LENGTHS, "H": PWS1_LENGTHS}),
     ("MR-BKS1CBL", re.compile(r"^MR-BKS1CBL(\d+)M-A[12]-([LH])$"),
@@ -285,18 +564,36 @@ _PATTERNS = [
 ]
 
 _EXACT_KNOWN = {
-    "MR-J3JSCBL03M-A1-L": "motor-side encoder short cable 0.3 m, load-side (HG-KR/HG-MR, with MR-J3ENSCBL)",
-    "MR-J3JSCBL03M-A2-L": "motor-side encoder short cable 0.3 m, opposite-load-side (HG-KR/HG-MR, with MR-J3ENSCBL)",
-    "MR-J3JCBL03M-A1-L": "motor-side encoder short cable 0.3 m, load-side (HG-KR/HG-MR, with MR-EKCBL)",
-    "MR-J3JCBL03M-A2-L": "motor-side encoder short cable 0.3 m, opposite-load-side (HG-KR/HG-MR, with MR-EKCBL)",
-    "MR-PWCNS4": "power connector kit, verified for HG-SR1024/HG-SR1524 (wire 2-3.5 mm2)",
-    "MR-PWCNS5": "power connector kit for larger HG-SR models (wire 5.5-8 mm2); check motor applicability in manual",
-    "MR-ECNM": "encoder connector kit for self-fabricated encoder cables",
+    "MR-J3JSCBL03M-A1-L": "motor-side encoder short cable 0.3 m, load-side (HG-MR/HG-KR, with MR-J3ENSCBL)",
+    "MR-J3JSCBL03M-A2-L": "motor-side encoder short cable 0.3 m, opposite-load-side (HG-MR/HG-KR, with MR-J3ENSCBL)",
+    "MR-J3JCBL03M-A1-L": "motor-side encoder short cable 0.3 m, load-side (HG-MR/HG-KR, with MR-EKCBL)",
+    "MR-J3JCBL03M-A2-L": "motor-side encoder short cable 0.3 m, opposite-load-side (HG-MR/HG-KR, with MR-EKCBL)",
+    "MR-PWS2CBL03M-A1-L": "power relay stub 0.3 m, load-side (HG-MR/HG-KR)",
+    "MR-PWS2CBL03M-A2-L": "power relay stub 0.3 m, opposite-load-side (HG-MR/HG-KR)",
+    "MR-BKS2CBL03M-A1-L": "brake relay stub 0.3 m, load-side (HG-MR/HG-KR)",
+    "MR-BKS2CBL03M-A2-L": "brake relay stub 0.3 m, opposite-load-side (HG-MR/HG-KR)",
+    "MR-PWCNS4": "power connector kit (HG-SR51/81, HG-SR52(4)/102(4)/152(4), HG-JR53(4)-203(4), HG-JR3534/5034), wire 2-3.5 mm2",
+    "MR-PWCNS5": "power connector kit (HG-SR121/201/301, HG-SR202(4)/352(4)/502(4), HG-JR353/503), wire 5.5-8 mm2",
+    "MR-PWCNS3": "power connector kit (HG-SR421, HG-SR702(4), HG-JR703(4)/903(4), HG-JR701M(4)-15K1M(4), HG-JR601(4)-12K1(4)), wire 14-22 mm2",
+    "MR-BKCNS1": "brake connector kit, straight plug (HG-SR, HG-JR53(4)-903(4))",
+    "MR-BKCNS1A": "brake connector kit, angle plug (HG-SR, HG-JR53(4)-903(4))",
+    "MR-BKCNS2": "brake connector kit, straight screw-lock plug (HG-SR, HG-JR53(4)-903(4))",
+    "MR-BKCNS2A": "brake connector kit, angle screw-lock plug (HG-SR, HG-JR53(4)-903(4))",
+    "MR-BKCN": "brake connector kit (HG-JR701M(4)-15K1M(4), HG-JR601(4)-12K1(4)), wire 0.3-1.25 mm2",
+    "MR-PWCNF": "cooling-fan power connector kit (large HG-JR with terminal box)",
+    "MR-ECNM": "encoder connector kit for self-fabricated MR-EKCBL-type cables (HG-MR/HG-KR)",
+    "MR-J3SCNS": "encoder connector kit, one-touch (HG-SR, HG-JR53(4)-903(4); also listed for HG-MR/HG-KR)",
+    "MR-J3SCNSA": "encoder connector kit, one-touch angle (HG-SR, HG-JR53(4)-903(4))",
+    "MR-ENCNS2": "encoder connector kit, screw-lock (HG-SR, HG-JR53(4)-903(4))",
+    "MR-ENCNS2A": "encoder connector kit, screw-lock angle (HG-SR, HG-JR53(4)-903(4))",
+    "MR-ENECNS": "encoder connector kit for self-fabricated MR-ENECBL cables (large HG-JR)",
+    "MR-BAT6V1BJ": "absolute-position battery for amplifier CN4",
+    "MR-BT6VCBL03M": "battery relay cable 0.3 m, for MR-BAT6V1BJ",
 }
 
 
 def check_cable_model(model: str) -> Result:
-    """Validate one cable part number, e.g. from a BOM or an AI-generated list."""
+    """Validate one cable part number, e.g. from a BOM or a generated list."""
     r = Result(ok=True)
     m = model.strip().upper()
 
@@ -307,7 +604,8 @@ def check_cable_model(model: str) -> Result:
     for family, pattern, lengths_by_flex in _PATTERNS:
         match = pattern.match(m)
         if match:
-            length, flex = int(match.group(1)), match.group(2)
+            length = int(match.group(1))
+            flex = match.group(2) if match.lastindex and match.lastindex >= 2 else "H"
             valid = lengths_by_flex[flex]
             if length in valid:
                 r.items.append({
@@ -330,8 +628,8 @@ def check_cable_model(model: str) -> Result:
 
     r.ok = False
     r.errors.append(
-        f"{m} is not in the v0.1 database, so its existence cannot be confirmed. "
-        "Treat it as unverified (a common failure mode is an AI-invented model) "
+        f"{m} is not in the database, so its existence cannot be confirmed. "
+        "Treat it as unverified (a common failure mode is an invented model) "
         "and check it against the manual before ordering."
     )
     return r

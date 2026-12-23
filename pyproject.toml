@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "servo-cable-check"
-version = "0.1.0"
-description = "Deterministic checks for Mitsubishi HG-series servo cable selections and part numbers (CLI + MCP server for Codex/Claude Code)"
+version = "0.2.0"
+description = "Deterministic Mitsubishi HG-series servo motor/amplifier selection and cable checks (CLI + MCP server for Codex/Claude Code)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
-keywords = ["mitsubishi", "servo", "MR-J4", "HG-KR", "HG-SR", "cable", "mcp", "codex"]
+keywords = ["mitsubishi", "servo", "MR-J4", "HG-KR", "HG-MR", "HG-SR", "HG-JR", "cable", "selection", "mcp", "codex"]
 classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",

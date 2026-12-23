@@ -6,13 +6,33 @@ import argparse
 import json
 import sys
 
-from .core import check_cable_model, check_selection
+from .core import check_cable_model, check_selection, select_motor
 
 
 def _print(result, as_json: bool) -> int:
     if as_json:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
+        for cand in result.candidates:
+            line = (f"  {cand['motor']} + {cand['amplifier']} "
+                    f"({cand['voltage_class']}, {cand['rated_output_w']} W, "
+                    f"{cand['rated_torque_nm']:g} N·m @ "
+                    f"{cand['rated_speed_rpm']} r/min, torque use "
+                    f"{cand['torque_utilization_pct']:g}%")
+            if "inertia_ratio" in cand:
+                line += (f", inertia ratio {cand['inertia_ratio']:g}x "
+                         f"(recommended <= {cand['inertia_ratio_limit']}x)")
+            print(line + ")")
+            for warning in cand["warnings"]:
+                print(f"    WARNING: {warning}")
+            cables = cand.get("cables")
+            if cables:
+                for item in cables["items"]:
+                    print(f"    {item['role']}: {item['model']}  ({item['note']})")
+                for warning in cables["warnings"]:
+                    print(f"    WARNING: {warning}")
+                for error in cables["errors"]:
+                    print(f"    ERROR: {error}")
         for item in result.items:
             print(f"  {item['role']}: {item['model']}  ({item['note']})")
         for note in result.notes:
@@ -28,8 +48,9 @@ def _print(result, as_json: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="servo-cable-check",
-        description="Check Mitsubishi HG-series servo cable selections "
-                    "and single cable part numbers against manual data.",
+        description="Select Mitsubishi HG-series servo motors/amplifiers "
+                    "and check cable selections and part numbers "
+                    "against manual data.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -42,8 +63,28 @@ def main(argv: list[str] | None = None) -> int:
                      help="A1 load-side / A2 opposite-load-side lead-out (KR/MR)")
     sel.add_argument("--flex", default="H", choices=["H", "L"],
                      help="H high-flex-life / L standard")
-    sel.add_argument("--encoder-route", default="j3ens", choices=["j3ens", "ekcbl"])
+    sel.add_argument("--encoder-route", default="j3ens",
+                     choices=["j3ens", "ekcbl", "direct"])
     sel.add_argument("--json", action="store_true")
+
+    mot = sub.add_parser("select-motor",
+                         help="select motor + amplifier (+ cables) by load")
+    mot.add_argument("--torque", type=float, help="load torque in N·m")
+    mot.add_argument("--power-kw", type=float,
+                     help="load power in kW (with --speed; torque = 9550*kW/rpm)")
+    mot.add_argument("--speed", type=float, required=True,
+                     help="required speed in r/min")
+    mot.add_argument("--inertia", type=float,
+                     help="load inertia in kg·m^2 (motor-shaft equivalent)")
+    mot.add_argument("--voltage", choices=["200V", "400V"])
+    mot.add_argument("--series", choices=["HG-MR", "HG-KR", "HG-SR", "HG-JR"])
+    mot.add_argument("--brake", action="store_true")
+    mot.add_argument("--distance", type=float,
+                     help="cable run in metres; adds the full cable set")
+    mot.add_argument("--margin", type=float, default=1.0,
+                     help="torque safety margin, e.g. 1.5")
+    mot.add_argument("--max", type=int, default=5, dest="max_candidates")
+    mot.add_argument("--json", action="store_true")
 
     chk = sub.add_parser("check-model", help="validate one cable part number (BOM line)")
     chk.add_argument("model", help="e.g. MR-J3ENSCBL50M-H")
@@ -59,6 +100,19 @@ def main(argv: list[str] | None = None) -> int:
             lead=args.lead,
             flex=args.flex,
             encoder_route=args.encoder_route,
+        )
+    elif args.command == "select-motor":
+        result = select_motor(
+            load_torque_nm=args.torque,
+            required_speed_rpm=args.speed,
+            load_inertia_kgm2=args.inertia,
+            voltage_class=args.voltage,
+            series=args.series,
+            brake=args.brake,
+            distance_m=args.distance,
+            torque_margin=args.margin,
+            power_kw=args.power_kw,
+            max_candidates=args.max_candidates,
         )
     else:
         result = check_cable_model(args.model)

@@ -4,7 +4,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from servo_cable_check import check_cable_model, check_selection  # noqa: E402
+from servo_cable_check import (  # noqa: E402
+    MOTORS, check_cable_model, check_selection, select_motor)
 from servo_cable_check.mcp_server import handle  # noqa: E402
 
 
@@ -86,7 +87,8 @@ class McpTests(unittest.TestCase):
         self.assertEqual(resp["result"]["serverInfo"]["name"], "servo-cable-check")
         resp = handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = [t["name"] for t in resp["result"]["tools"]]
-        self.assertEqual(names, ["check_servo_cable_selection", "check_cable_model"])
+        self.assertEqual(names, ["check_servo_cable_selection",
+                                 "check_cable_model", "select_servo_motor"])
 
     def test_tool_call(self):
         resp = handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -94,6 +96,144 @@ class McpTests(unittest.TestCase):
                                   "arguments": {"model": "MR-J3ENSCBL55M-H"}}})
         self.assertTrue(resp["result"]["isError"])
         self.assertIn("does not exist", resp["result"]["content"][0]["text"])
+
+
+class ExpandedDataTests(unittest.TestCase):
+    def test_coverage_counts(self):
+        from collections import Counter
+        counts = Counter(m["series"] for m in MOTORS.values())
+        self.assertEqual(counts, {"HG-MR": 5, "HG-KR": 5,
+                                  "HG-SR": 20, "HG-JR": 48})
+
+    def test_spot_check_ratings(self):
+        # (output W, rated torque, rated speed, amplifier) per manual
+        cases = {
+            "HG-MR053": (50, 0.16, 3000, "MR-J4-10B"),
+            "HG-KR13": (100, 0.32, 3000, "MR-J4-10B"),
+            "HG-SR51": (500, 4.8, 1000, "MR-J4-60B"),
+            "HG-SR7024": (7000, 33.4, 2000, "MR-J4-700B4"),
+            "HG-JR103": (1000, 3.2, 3000, "MR-J4-100B"),
+            "HG-JR353": (3300, 10.5, 3000, "MR-J4-350B"),
+            "HG-JR701M4": (7000, 44.6, 1500, "MR-J4-700B4"),
+            "HG-JR37K14": (37000, 353, 1000, "MR-J4-DU37KB4"),
+        }
+        for base, (w, tq, rpm, amp) in cases.items():
+            m = MOTORS[base]
+            self.assertEqual(
+                (m["output_w"], m["rated_torque_nm"],
+                 m["rated_speed_rpm"], m["amplifier"]), (w, tq, rpm, amp), base)
+
+    def test_every_motor_has_complete_cable_set(self):
+        for base, m in MOTORS.items():
+            r = check_selection(base, m["amplifier"], 8,
+                                brake=m["brake_available"])
+            self.assertTrue(r.ok, (base, r.errors))
+            roles = " ".join(i["role"] for i in r.items)
+            self.assertIn("encoder cable", roles, base)
+            self.assertIn("motor power cable", roles, base)
+            if m["brake_available"]:
+                self.assertIn("brake cable", roles, base)
+
+    def test_sr_brake_is_separate_kit(self):
+        r = check_selection("HG-SR1524B", "MR-J4-200B4", 50, brake=True)
+        self.assertTrue(any("MR-BKCNS1" in m for m in models(r)))
+
+    def test_power_kit_groups(self):
+        cases = {"HG-SR51": "MR-PWCNS4", "HG-JR353": "MR-PWCNS5",
+                 "HG-JR3534": "MR-PWCNS4", "HG-SR421": "MR-PWCNS3",
+                 "HG-JR12K1": "MR-PWCNS3"}
+        for base, kit in cases.items():
+            r = check_selection(base, None, 5)
+            self.assertTrue(any(kit in m for m in models(r)), base)
+
+    def test_large_jr_enecbl_and_terminal_box(self):
+        r = check_selection("HG-JR22K1M", "MR-J4-22KB", 20)
+        self.assertTrue(r.ok, r.errors)
+        self.assertIn("MR-ENECBL20M-H-MTH", models(r))
+        self.assertTrue(any("terminal box" in m for m in models(r)))
+        self.assertIn("MR-PWCNF", models(r))
+
+    def test_no_brake_variant_refused(self):
+        r = check_selection("HG-JR22K1M", None, 5, brake=True)
+        self.assertFalse(r.ok)
+        self.assertIn("no electromagnetic-brake variant", r.errors[0])
+
+    def test_direct_encoder_route(self):
+        r = check_selection("HG-KR23", None, 8, encoder_route="direct")
+        self.assertIn("MR-J3ENCBL10M-A1-H", models(r))
+        r = check_selection("HG-KR23", None, 20, encoder_route="direct")
+        self.assertFalse(r.ok)
+
+    def test_accessory_models_valid(self):
+        for model in ["MR-PWCNS3", "MR-PWCNS5", "MR-BKCNS1A", "MR-BKCN",
+                      "MR-PWCNF", "MR-ENECNS", "MR-BAT6V1BJ",
+                      "MR-BT6VCBL03M", "MR-ENECBL50M-H-MTH",
+                      "MR-J3ENCBL10M-A2-L"]:
+            self.assertTrue(check_cable_model(model).ok, model)
+        self.assertFalse(check_cable_model("MR-ENECBL55M-H-MTH").ok)
+        self.assertFalse(check_cable_model("MR-BAT6V1SET").ok)
+
+
+class SelectMotorTests(unittest.TestCase):
+    def test_ranking_and_utilization(self):
+        r = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                         voltage_class="200V", brake=True)
+        self.assertTrue(r.ok, r.errors)
+        first = r.candidates[0]
+        self.assertEqual(first["rated_output_w"], 750)
+        self.assertAlmostEqual(first["torque_utilization_pct"], 83.3)
+        outputs = [c["rated_output_w"] for c in r.candidates]
+        self.assertEqual(outputs, sorted(outputs))
+
+    def test_margin_pushes_size_up(self):
+        r = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                         voltage_class="200V", torque_margin=1.5)
+        self.assertTrue(all(c["rated_torque_nm"] >= 3.0
+                            for c in r.candidates))
+
+    def test_power_input(self):
+        r = select_motor(power_kw=0.75, required_speed_rpm=3000,
+                         voltage_class="200V", series="HG-KR")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.candidates[0]["motor"], "HG-KR73")
+
+    def test_inertia_ratio_flag(self):
+        r = select_motor(load_torque_nm=0.1, required_speed_rpm=3000,
+                         series="HG-KR", load_inertia_kgm2=0.01)
+        self.assertTrue(r.ok, r.errors)
+        self.assertTrue(any("inertia ratio" in w
+                            for c in r.candidates for w in c["warnings"]))
+
+    def test_cables_included(self):
+        r = select_motor(load_torque_nm=7.0, required_speed_rpm=2000,
+                         voltage_class="400V", brake=True, distance_m=30)
+        self.assertTrue(r.ok, r.errors)
+        cand = r.candidates[0]
+        self.assertEqual(cand["motor"], "HG-SR1524B")
+        cable_models = [i["model"] for i in cand["cables"]["items"]]
+        self.assertIn("MR-J3ENSCBL30M-H", cable_models)
+        self.assertTrue(any("MR-PWCNS4" in m for m in cable_models))
+        self.assertTrue(any("MR-BKCNS1" in m for m in cable_models))
+
+    def test_no_candidate_torque(self):
+        r = select_motor(load_torque_nm=9999, required_speed_rpm=1000)
+        self.assertFalse(r.ok)
+        self.assertIn("exceeds the largest rated torque", r.errors[0])
+
+    def test_no_candidate_speed(self):
+        r = select_motor(load_torque_nm=30, required_speed_rpm=6000)
+        self.assertFalse(r.ok)
+        self.assertIn("below the required", r.errors[0])
+
+    def test_mcp_select_tool(self):
+        resp = handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                       "params": {"name": "select_servo_motor",
+                                  "arguments": {"load_torque_nm": 2.0,
+                                                "required_speed_rpm": 3000,
+                                                "voltage_class": "200V",
+                                                "distance_m": 8}}})
+        self.assertFalse(resp["result"]["isError"])
+        self.assertIn("candidates", resp["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":
