@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三菱伺服电缆校验器 / Servo Cable Check</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 720px; padding: 0 1rem; line-height: 1.5; }
+  label { display: block; margin: .8rem 0 .2rem; font-weight: 600; }
+  select, input { width: 100%; padding: .5rem; font-size: 1rem; box-sizing: border-box; }
+  .row { display: flex; gap: 1rem; } .row > div { flex: 1; }
+  button { margin-top: 1.2rem; padding: .6rem 1.4rem; font-size: 1rem; cursor: pointer; }
+  #out { margin-top: 1.2rem; border: 1px solid #ccc; border-radius: 8px; padding: 1rem; white-space: pre-wrap; }
+  .err { color: #b00020; } .warn { color: #9a6200; } .ok { color: #0a6b0a; }
+  footer { margin-top: 2rem; color: #666; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>三菱伺服电缆校验器</h1>
+<p>按 HG 系列手册第 5 章数据校验编码器线 / 动力线 / 抱闸线选型，专治不存在的型号（比如 55 米编码器线）。</p>
+
+<label>电机 Motor</label>
+<select id="motor">
+  <option>HG-KR43BJK</option>
+  <option selected>HG-KR73BJK</option>
+  <option>HG-SR1024B</option>
+  <option>HG-SR1524B</option>
+</select>
+
+<div class="row">
+  <div><label>走线距离 Distance (m)</label><input id="distance" type="number" value="48" min="0.1" step="0.1"></div>
+  <div><label>出线方向 Lead</label>
+    <select id="lead"><option value="A1">A1 负载侧</option><option value="A2">A2 反负载侧</option></select></div>
+  <div><label>弯曲寿命 Flex</label>
+    <select id="flex"><option value="H">H 高弯曲</option><option value="L">L 标准</option></select></div>
+</div>
+
+<label><input id="brake" type="checkbox" checked style="width:auto"> 带电磁抱闸 Brake</label>
+<button onclick="run()">校验 Check</button>
+
+<label style="margin-top:2rem">单型号校验（查 BOM 里的一行）</label>
+<div class="row">
+  <div><input id="model" value="MR-J3ENSCBL55M-H"></div>
+  <div><button onclick="checkModel()" style="margin-top:0">查这个型号</button></div>
+</div>
+
+<div id="out">结果会显示在这里。</div>
+
+<footer>
+  独立开源工具，与三菱电机无关。数据来源与适用范围见仓库 docs/data-sources.md；
+  下单前请对照现行官方手册确认。
+</footer>
+
+<script>
+const J3ENS = {L:[2,5,10,20,30], H:[2,5,10,20,30,40,50]};
+const PWS1 = [2,5,10], BKS1 = [2,5,10];
+const AMP = {"HG-KR43BJK":"MR-J4-40B","HG-KR73BJK":"MR-J4-70B",
+             "HG-SR1024B":"MR-J4-100B4","HG-SR1524B":"MR-J4-200B4"};
+const pick = (lens, d) => lens.find(x => x >= d);
+
+function run() {
+  const motor = document.getElementById('motor').value;
+  const d = parseFloat(document.getElementById('distance').value);
+  const lead = document.getElementById('lead').value;
+  const flex = document.getElementById('flex').value;
+  const brake = document.getElementById('brake').checked;
+  const series = motor.startsWith('HG-SR') ? 'SR' : 'KR';
+  let lines = [`电机 ${motor}，推荐放大器 ${AMP[motor]}`];
+  let ok = true;
+
+  if (!(d > 0)) { show([['err','距离要填正数']]); return; }
+  if (d > 50) {
+    show([['err', `✗ ${d} 米超过编码器线 50 米上限，没有这种成品线（55M/65M/70M 型号不存在）。`],
+          ['', '办法：放大器挪近，或放大器进远程小柜、主柜到小柜走 SSCNET 光纤（单段也最长 50 米，可级联）。']]);
+    return;
+  }
+  const enc = pick(J3ENS[flex], d);
+  if (!enc) {
+    show([['err', `✗ MR-J3ENSCBL-${flex} 没有能覆盖 ${d} 米的长度（只有 ${J3ENS[flex].join('/')} 米）。`],
+          ['', flex === 'L' ? '标准型最长 30 米，40/50 米要用 -H 高弯曲型。' : '']]);
+    return;
+  }
+  lines.push(`编码器线：MR-J3ENSCBL${enc}M-${flex}（IP67）`);
+  if (series === 'KR') {
+    lines.push(`电机侧短线：MR-J3JSCBL03M-${lead}-L（0.3 米，KR 必须配）`);
+    const p = pick(PWS1, d);
+    if (p) {
+      lines.push(`动力线：MR-PWS1CBL${p}M-${lead}-${flex}`);
+      if (brake) lines.push(`抱闸线：MR-BKS1CBL${p}M-${lead}-${flex}`);
+    } else {
+      lines.push(`⚠ 动力/抱闸成品线只有 2/5/10 米，${d} 米须自制（按手册接头组件），不存在更长的成品型号；长距离注意压降。`);
+    }
+  } else {
+    lines.push('动力线：自制 + 接头组件 MR-PWCNS4（线规 2~3.5mm²，抱闸含在同一接头里，无单独抱闸线）');
+  }
+  show([['ok','✓ 选型成立'], ...lines.map(t => [t.startsWith('⚠') ? 'warn' : '', t])]);
+}
+
+function checkModel() {
+  const m = document.getElementById('model').value.trim().toUpperCase();
+  const rules = [
+    [/^MR-J3ENSCBL(\d+)M-([LH])$/, J3ENS],
+    [/^MR-PWS1CBL(\d+)M-A[12]-([LH])$/, {L:PWS1,H:PWS1}],
+    [/^MR-BKS1CBL(\d+)M-A[12]-([LH])$/, {L:BKS1,H:BKS1}],
+  ];
+  for (const [re, lens] of rules) {
+    const hit = m.match(re);
+    if (hit) {
+      const valid = lens[hit[2]];
+      if (valid.includes(parseInt(hit[1]))) show([['ok', `✓ ${m} 存在（手册长度选项内）`]]);
+      else show([['err', `✗ ${m} 不存在：这个系列只有 ${valid.join('/')} 米。`]]);
+      return;
+    }
+  }
+  if (['MR-J3JSCBL03M-A1-L','MR-J3JSCBL03M-A2-L','MR-PWCNS4'].includes(m)) {
+    show([['ok', `✓ ${m} 存在`]]); return;
+  }
+  show([['warn', `? ${m} 不在本工具数据库里，无法确认存在。先按“可能是编的型号”处理，对照手册再下单。`]]);
+}
+
+function show(rows) {
+  document.getElementById('out').innerHTML =
+    rows.filter(r => r[1]).map(r => `<div class="${r[0]}">${r[1]}</div>`).join('');
+}
+</script>
+</body>
+</html>
