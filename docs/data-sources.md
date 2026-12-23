@@ -1,6 +1,6 @@
 # Data sources and scope
 
-Every rule in v0.3 is traceable to the Mitsubishi HG-series servo
+Every rule in v0.4 is traceable to the Mitsubishi HG-series servo
 motor technical manual, Vol.3 (HG-MR/HG-KR/HG-SR/HG-JR/HG-RR/HG-UR/
 HG-AK). Printed page numbers below refer to that manual. No manual
 text or drawings are reproduced in this repository - only model
@@ -54,7 +54,21 @@ suffixes (-RJ, -RJ010, ...) are not checked.
 Correction vs v0.1: HG-SR brake is a separate connector
 (MR-BKCNS1 family), not combined with the power connector.
 
-## Scope limits (v0.3)
+## SSCNET III/H fiber cables (MR-J4-B amplifier manual)
+
+From the MR-J4-_B(-RJ) servo amplifier technical manual (not the HG
+manual); printed pages below refer to that manual.
+
+| Data | Manual location |
+|---|---|
+| MR-J3BUS015M/03M/05M/1M/3M in-cabinet standard (0.15/0.3/0.5/1/3 m) | section 11.1.3, printed p.11-8 |
+| MR-J3BUS5M-A/10M-A/20M-A out-of-cabinet standard (5/10/20 m) | section 11.1.3, printed p.11-8 |
+| MR-J3BUS30M-B/40M-B/50M-B long-distance, high flex life (30/40/50 m); longest standard segment 50 m | section 11.1.3, printed p.11-8; wiring note printed p.3-13 |
+| Minimum bend radius 25 mm (30 mm for the -B cable part); handling: no kink/crush/pull, plasticizer caution for resin fiber | printed p.11-8, section 2.4 printed p.2-5, p.2-6 |
+| SC-J3BUS□M-C long-distance fiber 1-100 m in 1 m steps (Mitsubishi Electric System Service) | appendix 10, printed p.附-43 |
+| Daisy chain CN1A in / CN1B out; cap unused CN1B; up to 64 axes depending on controller | printed p.3-13 |
+
+## Scope limits (v0.4)
 
 - HG-RR / HG-UR / HG-AK are in the manual but not yet encoded.
 - Selection checks rated (continuous) torque and rated speed only;

@@ -25,7 +25,8 @@ TOOLS = [
             "(encoder, power, brake) for a motor at a given cable distance. "
             "Returns exact part numbers or an error when no such cable exists "
             "(e.g. encoder runs over 50 m). Use this instead of inventing "
-            "cable model numbers."
+            "cable model numbers. With sscnet_distance_m it also selects "
+            "the SSCNET III/H fiber chain (controller -> amplifiers)."
         ),
         "inputSchema": {
             "type": "object",
@@ -38,6 +39,18 @@ TOOLS = [
                 "flex": {"type": "string", "enum": ["H", "L"], "default": "H"},
                 "encoder_route": {"type": "string", "enum": ["j3ens", "ekcbl", "direct"],
                                   "default": "j3ens"},
+                "sscnet_distance_m": {"type": "number",
+                                      "description": "controller to first "
+                                                     "amplifier in metres; "
+                                                     "adds SSCNET III/H "
+                                                     "fiber selection "
+                                                     "(MR-J3BUS, 50 m max "
+                                                     "per segment)"},
+                "axes": {"type": "integer",
+                         "description": "amplifiers in the SSCNET daisy chain"},
+                "amp_spacing_m": {"type": "number", "default": 0.5,
+                                  "description": "amplifier-to-amplifier "
+                                                 "distance in metres"},
             },
             "required": ["motor", "distance_m"],
         },
@@ -65,7 +78,8 @@ TOOLS = [
             "by load torque (or power) and required speed, ranked "
             "smallest adequate first, with torque utilization, load "
             "inertia ratio against the manual recommendation, and the "
-            "full corresponding cable set when distance_m is given. "
+            "full corresponding cable set when distance_m is given, and "
+            "SSCNET fiber segments when sscnet_distance_m is given. "
             "Use this instead of guessing motor/amplifier combinations."
         ),
         "inputSchema": {
@@ -92,6 +106,18 @@ TOOLS = [
                                               "the full cable set"},
                 "torque_margin": {"type": "number", "default": 1.0},
                 "max_candidates": {"type": "integer", "default": 5},
+                "sscnet_distance_m": {"type": "number",
+                                      "description": "controller to first "
+                                                     "amplifier in metres; "
+                                                     "adds SSCNET III/H "
+                                                     "fiber selection "
+                                                     "(MR-J3BUS, 50 m max "
+                                                     "per segment)"},
+                "axes": {"type": "integer",
+                         "description": "amplifiers in the SSCNET daisy chain"},
+                "amp_spacing_m": {"type": "number", "default": 0.5,
+                                  "description": "amplifier-to-amplifier "
+                                                 "distance in metres"},
             },
             "required": ["required_speed_rpm"],
         },
@@ -109,6 +135,9 @@ def _call_tool(name: str, arguments: dict) -> dict:
             lead=arguments.get("lead", "A1"),
             flex=arguments.get("flex", "H"),
             encoder_route=arguments.get("encoder_route", "j3ens"),
+            sscnet_distance_m=arguments.get("sscnet_distance_m"),
+            axes=arguments.get("axes"),
+            amp_spacing_m=float(arguments.get("amp_spacing_m", 0.5)),
         )
     elif name == "select_servo_motor":
         result = select_motor(
@@ -122,6 +151,9 @@ def _call_tool(name: str, arguments: dict) -> dict:
             torque_margin=float(arguments.get("torque_margin", 1.0)),
             power_kw=arguments.get("power_kw"),
             max_candidates=int(arguments.get("max_candidates", 5)),
+            sscnet_distance_m=arguments.get("sscnet_distance_m"),
+            axes=arguments.get("axes"),
+            amp_spacing_m=float(arguments.get("amp_spacing_m", 0.5)),
         )
     elif name == "check_cable_model":
         result = check_cable_model(arguments["model"])

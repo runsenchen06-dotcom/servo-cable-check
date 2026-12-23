@@ -1,6 +1,6 @@
 """Deterministic Mitsubishi HG-series servo selection and cable checks.
 
-Data scope (v0.3): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
+Data scope (v0.4): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
 HG-series technical manual (Vol.3), with ratings, recommended MR-J4
 amplifier, recommended load inertia ratio, and the corresponding
 encoder / power / brake cables and connector kits from chapter 5.
@@ -141,6 +141,26 @@ BATTERY_NOTE = ("absolute-position battery MR-BAT6V1BJ on amplifier CN4; "
                 "optional relay cable MR-BT6VCBL03M (0.3 m) keeps "
                 "absolute data when the encoder cable is unplugged")
 
+# SSCNET III/H optical fiber cables for MR-J4-B (MR-J4-B technical
+# manual, section 11.1.3, printed p.11-8; also wiring note p.3-13).
+# (length code in model, length m, suffix, kind)
+SSCNET_FIBERS = [
+    ("015", 0.15, "", "in-cabinet standard"),
+    ("03", 0.3, "", "in-cabinet standard"),
+    ("05", 0.5, "", "in-cabinet standard"),
+    ("1", 1, "", "in-cabinet standard"),
+    ("3", 3, "", "in-cabinet standard"),
+    ("5", 5, "-A", "out-of-cabinet standard"),
+    ("10", 10, "-A", "out-of-cabinet standard"),
+    ("20", 20, "-A", "out-of-cabinet standard"),
+    ("30", 30, "-B", "long-distance, high flex life"),
+    ("40", 40, "-B", "long-distance, high flex life"),
+    ("50", 50, "-B", "long-distance, high flex life"),
+]
+SSCNET_MAX_M = 50  # longest standard segment; longer: SC-J3BUS_-C
+# (1-100 m in 1 m steps, Mitsubishi Electric System Service, appendix
+# 10, printed p.附-43 of the MR-J4-B manual)
+
 
 @dataclass
 class Result:
@@ -150,6 +170,7 @@ class Result:
     items: list[dict] = field(default_factory=list)  # {role, model, note}
     notes: list[str] = field(default_factory=list)
     candidates: list[dict] = field(default_factory=list)  # select_motor
+    fiber: dict | None = None  # SSCNET fiber segments, when requested
 
     def to_dict(self) -> dict:
         d = {
@@ -161,6 +182,8 @@ class Result:
         }
         if self.candidates:
             d["candidates"] = self.candidates
+        if self.fiber is not None:
+            d["fiber"] = self.fiber
         return d
 
 
@@ -198,6 +221,102 @@ def _pick(lengths: list[int], distance: float) -> int | None:
     return None
 
 
+def _fiber_for(distance_m: float) -> tuple[str, str] | None:
+    """Smallest MR-J3BUS model covering distance_m, or None if > 50 m."""
+    for code, length, suffix, kind in SSCNET_FIBERS:
+        if length >= distance_m:
+            return f"MR-J3BUS{code}M{suffix}", kind
+    return None
+
+
+def select_sscnet_fiber(
+    controller_distance_m: float,
+    axes: int = 1,
+    amp_spacing_m: float = 0.5,
+) -> Result:
+    """Select SSCNET III/H fiber segments for an MR-J4-B daisy chain:
+    controller -> amplifier 1 -> amplifier 2 -> ... (CN1A in, CN1B out).
+
+    controller_distance_m: controller to first amplifier.
+    axes: number of amplifiers in the chain.
+    amp_spacing_m: distance between neighbouring amplifiers.
+    Each segment gets the smallest manual length option that covers it;
+    a segment over 50 m is an error (standard cables stop at 50 m).
+    """
+    r = Result(ok=True)
+    if controller_distance_m is None or controller_distance_m <= 0:
+        r.ok = False
+        r.errors.append("controller_distance_m must be positive.")
+        return r
+    if axes is None or int(axes) < 1:
+        r.ok = False
+        r.errors.append("axes must be at least 1.")
+        return r
+    axes = int(axes)
+    if amp_spacing_m is None or amp_spacing_m < 0 or (axes > 1 and amp_spacing_m <= 0):
+        r.ok = False
+        r.errors.append("amp_spacing_m must be positive when axes > 1.")
+        return r
+
+    segments = [("controller -> amplifier 1", controller_distance_m)]
+    segments += [(f"amplifier {i} -> amplifier {i + 1}", amp_spacing_m)
+                 for i in range(1, axes)]
+    fiber_segments = []
+    quantities: dict[str, int] = {}
+    for label, dist in segments:
+        picked = _fiber_for(dist)
+        if picked is None:
+            r.ok = False
+            r.errors.append(
+                f"SSCNET segment {label} is {dist:g} m, over the 50 m "
+                "maximum for MR-J3BUS standard fiber cables. Move the "
+                "controller/amplifier closer, split the chain, or use "
+                "the SC-J3BUS_-C long-distance fiber (1-100 m, "
+                "Mitsubishi Electric System Service; MR-J4-B manual "
+                "appendix 10)."
+            )
+            fiber_segments.append({"segment": label, "distance_m": dist,
+                                   "model": None})
+            continue
+        model, kind = picked
+        quantities[model] = quantities.get(model, 0) + 1
+        fiber_segments.append({"segment": label, "distance_m": dist,
+                               "model": model, "kind": kind})
+    r.fiber = {"axes": axes, "segments": fiber_segments,
+               "quantities": quantities}
+    for model, qty in quantities.items():
+        kind = next(k for c, _l, s, k in SSCNET_FIBERS
+                    if f"MR-J3BUS{c}M{s}" == model)
+        r.items.append({
+            "role": "SSCNET fiber",
+            "model": model,
+            "note": f"{kind}, x{qty} "
+                    f"({' + '.join(s['segment'] for s in fiber_segments if s['model'] == model)})",
+            "quantity": qty,
+        })
+    r.notes.append(
+        "SSCNET III/H daisy chain: controller into CN1A, CN1B out to the "
+        "next amplifier; cap the unused CN1B on the last amplifier. "
+        "Minimum bend radius 25 mm (30 mm for the -B cable part); do "
+        "not kink, crush or pull the fiber (MR-J4-B manual 2.4, 11.1.3)."
+    )
+    return r
+
+
+def _merge_fiber(r: Result, sscnet_distance_m, axes, amp_spacing_m) -> None:
+    if sscnet_distance_m is None:
+        return
+    fiber = select_sscnet_fiber(sscnet_distance_m, axes=axes or 1,
+                                amp_spacing_m=amp_spacing_m)
+    r.fiber = fiber.fiber
+    r.items.extend(fiber.items)
+    r.notes.extend(fiber.notes)
+    r.warnings.extend(fiber.warnings)
+    if not fiber.ok:
+        r.ok = False
+        r.errors.extend(fiber.errors)
+
+
 def check_selection(
     motor: str,
     amplifier: str | None = None,
@@ -206,6 +325,9 @@ def check_selection(
     lead: str = "A1",          # A1 load-side, A2 opposite-load-side (KR/MR)
     flex: str = "H",           # H high-flex-life, L standard
     encoder_route: str = "j3ens",  # "j3ens", "ekcbl" or "direct" (KR/MR)
+    sscnet_distance_m: float | None = None,  # controller -> amplifier 1
+    axes: int | None = None,                 # amplifiers in the chain
+    amp_spacing_m: float = 0.5,              # between amplifiers
 ) -> Result:
     r = Result(ok=True)
     base = motor_base(motor)
@@ -411,6 +533,7 @@ def check_selection(
                     "model": ENCODER_KITS[kit_key].split(" (")[0],
                     "note": ENCODER_KITS[kit_key]})
     r.notes.append("Accessory: " + BATTERY_NOTE + ".")
+    _merge_fiber(r, sscnet_distance_m, axes, amp_spacing_m)
     return r
 
 
@@ -427,6 +550,9 @@ def select_motor(
     torque_margin: float = 1.0,
     power_kw: float | None = None,
     max_candidates: int = 5,
+    sscnet_distance_m: float | None = None,  # controller -> amplifier 1
+    axes: int | None = None,                 # amplifiers in the chain
+    amp_spacing_m: float = 0.5,              # between amplifiers
 ) -> Result:
     """Rank motors whose rated torque (x margin) covers the load torque
     and whose rated speed covers the required speed, smallest first.
@@ -532,13 +658,18 @@ def select_motor(
                 )
         if distance_m is not None:
             cables = check_selection(base, m["amplifier"],
-                                     distance_m=distance_m, brake=brake)
+                                     distance_m=distance_m, brake=brake,
+                                     sscnet_distance_m=sscnet_distance_m,
+                                     axes=axes,
+                                     amp_spacing_m=amp_spacing_m)
             cand["cables"] = cables.to_dict()
             if not cables.ok:
                 cand["warnings"].append(
                     "Cable set has errors at this distance; see cables.errors."
                 )
         r.candidates.append(cand)
+    if distance_m is None:
+        _merge_fiber(r, sscnet_distance_m, axes, amp_spacing_m)
     r.notes.append(
         f"{len(both)} motor(s) meet torque x margin and rated speed; "
         f"showing {len(r.candidates)} smallest. Check peak torque, "
@@ -599,6 +730,49 @@ def check_cable_model(model: str) -> Result:
 
     if m in _EXACT_KNOWN:
         r.items.append({"role": "cable/kit", "model": m, "note": _EXACT_KNOWN[m]})
+        return r
+
+    fiber = re.match(r"^MR-J3BUS(\d+)M(-[AB])?$", m)
+    if fiber:
+        code, suffix = fiber.group(1), fiber.group(2) or ""
+        valid = {c: (length, s, kind)
+                 for c, length, s, kind in SSCNET_FIBERS}
+        if code in valid and valid[code][1] == suffix:
+            length, _s, kind = valid[code]
+            r.items.append({
+                "role": "SSCNET fiber",
+                "model": m,
+                "note": f"SSCNET III/H optical fiber, {length:g} m, {kind} "
+                        "(MR-J4-B manual 11.1.3)",
+            })
+        else:
+            r.ok = False
+            r.errors.append(
+                f"{m} does not exist: MR-J3BUS is only made as "
+                "MR-J3BUS015M/03M/05M/1M/3M (in-cabinet), "
+                "MR-J3BUS5M-A/10M-A/20M-A (out-of-cabinet) and "
+                "MR-J3BUS30M-B/40M-B/50M-B (long-distance). "
+                "Longest standard segment is 50 m."
+            )
+        return r
+
+    sc_fiber = re.match(r"^SC-J3BUS(\d+)M-C$", m)
+    if sc_fiber:
+        length = int(sc_fiber.group(1))
+        if 1 <= length <= 100:
+            r.items.append({
+                "role": "SSCNET fiber",
+                "model": m,
+                "note": f"SSCNET III/H long-distance fiber, {length} m, "
+                        "ultra-high flex life (Mitsubishi Electric System "
+                        "Service; MR-J4-B manual appendix 10)",
+            })
+        else:
+            r.ok = False
+            r.errors.append(
+                f"{m} does not exist: SC-J3BUS_-C is made in 1-100 m "
+                "in 1 m steps."
+            )
         return r
 
     for family, pattern, lengths_by_flex in _PATTERNS:

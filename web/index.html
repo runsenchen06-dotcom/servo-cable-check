@@ -287,6 +287,28 @@
     <div class="inputwrap"><input id="s_distance" type="number" inputmode="decimal" value="8" step="0.1" min="0"><span class="unit" data-i18n="metre"></span></div>
   </div>
 
+
+  <details class="adv">
+    <summary data-i18n="sscnetAdv"></summary>
+    <div class="field">
+      <label for="s_sscnet_dist"><span data-i18n="sscnetDist"></span>
+        <span class="hint" data-i18n="sscnetDistHint"></span></label>
+      <div class="inputwrap"><input id="s_sscnet_dist" type="number" inputmode="decimal" step="0.1" min="0" data-i18n-ph="optional"><span class="unit" data-i18n="metre"></span></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="s_axes"><span data-i18n="sscnetAxes"></span>
+          <span class="hint" data-i18n="sscnetAxesHint"></span></label>
+        <div class="inputwrap"><input id="s_axes" type="number" inputmode="numeric" value="1" step="1" min="1"><span class="unit" data-i18n="axesUnit"></span></div>
+      </div>
+      <div class="field">
+        <label for="s_spacing"><span data-i18n="sscnetSpacing"></span>
+          <span class="hint" data-i18n="sscnetSpacingHint"></span></label>
+        <div class="inputwrap"><input id="s_spacing" type="number" inputmode="decimal" value="0.5" step="0.1" min="0"><span class="unit" data-i18n="metre"></span></div>
+      </div>
+    </div>
+  </details>
+
   <details class="adv">
     <summary data-i18n="adv"></summary>
     <div class="field">
@@ -370,6 +392,28 @@
     <span><span class="t" data-i18n="brake"></span>
       <span class="hint" data-i18n="brakeHint2"></span></span>
   </label>
+
+
+  <details class="adv">
+    <summary data-i18n="sscnetAdv"></summary>
+    <div class="field">
+      <label for="c_sscnet_dist"><span data-i18n="sscnetDist"></span>
+        <span class="hint" data-i18n="sscnetDistHint"></span></label>
+      <div class="inputwrap"><input id="c_sscnet_dist" type="number" inputmode="decimal" step="0.1" min="0" data-i18n-ph="optional"><span class="unit" data-i18n="metre"></span></div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="c_axes"><span data-i18n="sscnetAxes"></span>
+          <span class="hint" data-i18n="sscnetAxesHint"></span></label>
+        <div class="inputwrap"><input id="c_axes" type="number" inputmode="numeric" value="1" step="1" min="1"><span class="unit" data-i18n="axesUnit"></span></div>
+      </div>
+      <div class="field">
+        <label for="c_spacing"><span data-i18n="sscnetSpacing"></span>
+          <span class="hint" data-i18n="sscnetSpacingHint"></span></label>
+        <div class="inputwrap"><input id="c_spacing" type="number" inputmode="decimal" value="0.5" step="0.1" min="0"><span class="unit" data-i18n="metre"></span></div>
+      </div>
+    </div>
+  </details>
 
   <button class="bigbtn" onclick="run(false)" data-i18n="cableBtn"></button>
   <div class="example-note" id="c_example"></div>
@@ -504,6 +548,13 @@ zh: {
   cBrakeKit:'抱闸线：自制 + 接头组件 {kit}（抱闸电源 DC24V）',
   cAccEnecns:'附件：自制编码器线用接头组件 MR-ENECNS',
   cAccJ3scns:'附件：自制编码器线用接头组件 MR-J3SCNS / MR-ENCNS2',
+  sscnetAdv:'SSCNET 光纤（B 型放大器才用，不填就不算）',
+  sscnetDist:'控制器到第一台放大器距离', sscnetDistHint:'运动控制器到第一台放大器的光纤长，往大了估。单段最长 50 米。',
+  sscnetAxes:'放大器台数', sscnetAxesHint:'这条光纤链上串几台放大器。', axesUnit:'台',
+  sscnetSpacing:'台间距离', sscnetSpacingHint:'相邻两台放大器之间多远，同柜并排一般 0.5 米。',
+  cFiber:'SSCNET光纤', fiberCtrl:'控制器→第1台，{d}米', fiberAmp:'放大器之间，台距{d}米',
+  fiberIn:'柜内标准', fiberOut:'柜外标准', fiberLong:'长距离高弯曲',
+  fiberErr:'✗ SSCNET 光纤有一段 {d} 米，超过单段 50 米上限，没有这种标准光纤。办法：控制器/放大器挪近，或拆成两条链；实在要更长，用三菱电机系统服务的 SC-J3BUS□M-C（1~100 米）。',
   cCable:'线缆'
 },
 en: {
@@ -604,6 +655,13 @@ en: {
   cBrakeKit:'Brake cable: self-fabricated + connector kit {kit} (brake supply DC 24 V)',
   cAccEnecns:'Accessory: MR-ENECNS connector kit for self-fabricating the encoder cable',
   cAccJ3scns:'Accessory: MR-J3SCNS / MR-ENCNS2 connector kit for self-fabricating the encoder cable',
+  sscnetAdv:'SSCNET fibre (type-B amplifiers only; leave blank to skip)',
+  sscnetDist:'Controller to first amplifier', sscnetDistHint:'Fibre run from the motion controller to the first amplifier, estimate high. 50 m max per segment.',
+  sscnetAxes:'Amplifiers in chain', sscnetAxesHint:'How many amplifiers are daisy-chained on this fibre.', axesUnit:'axes',
+  sscnetSpacing:'Amplifier spacing', sscnetSpacingHint:'Distance between neighbouring amplifiers; 0.5 m is typical side by side in one cabinet.',
+  cFiber:'SSCNET fibre', fiberCtrl:'controller to amplifier 1, {d} m', fiberAmp:'between amplifiers, {d} m spacing',
+  fiberIn:'in-cabinet standard', fiberOut:'out-of-cabinet standard', fiberLong:'long-distance, high flex life',
+  fiberErr:'✗ One SSCNET segment is {d} m, over the 50 m per-segment maximum; no such standard fibre exists. Move the controller/amplifier closer or split the chain; for longer runs use the SC-J3BUS_-C fibre (1-100 m, Mitsubishi Electric System Service).',
   cCable:'Cable'
 },
 ja: {
@@ -704,6 +762,13 @@ ja: {
   cBrakeKit:'ブレーキケーブル：自作＋コネクタキット{kit}（ブレーキ電源DC24V）',
   cAccEnecns:'付属品：エンコーダケーブル自作用コネクタキットMR-ENECNS',
   cAccJ3scns:'付属品：エンコーダケーブル自作用コネクタキットMR-J3SCNS／MR-ENCNS2',
+  sscnetAdv:'SSCNET光ファイバ（Bタイプのサーボアンプのみ。空欄なら計算しません）',
+  sscnetDist:'コントローラから1台目までの距離', sscnetDistHint:'モーションコントローラから1台目のサーボアンプまでの光ファイバ長を大きめに見積もってください。1区間最大50mです。',
+  sscnetAxes:'サーボアンプ台数', sscnetAxesHint:'この光ファイバに連結するサーボアンプの台数です。', axesUnit:'台',
+  sscnetSpacing:'アンプ間距離', sscnetSpacingHint:'隣り合うサーボアンプ同士の距離です。同一盤内で並べる場合は一般に0.5mです。',
+  cFiber:'SSCNET光ファイバ', fiberCtrl:'コントローラ→1台目、{d}m', fiberAmp:'アンプ間、間隔{d}m',
+  fiberIn:'盤内標準', fiberOut:'盤外標準', fiberLong:'長距離・高屈曲寿命',
+  fiberErr:'✗ SSCNET光ファイバの1区間が{d}mで、1区間最大50mを超えています。そのような標準光ファイバはありません。コントローラ／サーボアンプを近づけるか、系統を分けてください。さらに長い場合は三菱電機システムサービスのSC-J3BUS□M-C（1〜100m）を使ってください。',
   cCable:'ケーブル'
 }};
 let lang = 'zh';
@@ -764,6 +829,37 @@ function cableLines(m, d, lead, flex, brake) {
     lines.push(t(m[9] === 'enecbl' ? 'cAccEnecns' : 'cAccJ3scns'));
   }
   return {ok, lines: lines.map(s => [s.startsWith('⚠') ? 'warn' : '', s])};
+}
+
+
+/* ---------- SSCNET 光纤 ---------- */
+const SSCNET = [['015',0.15,'','fiberIn'],['03',0.3,'','fiberIn'],['05',0.5,'','fiberIn'],
+  ['1',1,'','fiberIn'],['3',3,'','fiberIn'],['5',5,'-A','fiberOut'],['10',10,'-A','fiberOut'],
+  ['20',20,'-A','fiberOut'],['30',30,'-B','fiberLong'],['40',40,'-B','fiberLong'],
+  ['50',50,'-B','fiberLong']];
+function fiberLines(prefix) {
+  const dist = parseFloat($(prefix + '_sscnet_dist').value);
+  if (!(dist > 0)) return {ok:true, lines:[]};
+  const axes = Math.max(1, parseInt($(prefix + '_axes').value) || 1);
+  const spacing = parseFloat($(prefix + '_spacing').value);
+  const segs = [[t('fiberCtrl', {d:dist}), dist]];
+  for (let i = 1; i < axes; i++) segs.push([t('fiberAmp', {d:spacing}), spacing]);
+  const lines = [], qty = {}, order = [];
+  for (const [label, d] of segs) {
+    const hit = SSCNET.find(x => x[1] >= d);
+    if (!hit) return {ok:false, lines:[['err', t('fiberErr', {d})]]};
+    const model = 'MR-J3BUS' + hit[0] + 'M' + hit[2];
+    if (!qty[model]) { qty[model] = {n:0, kind:hit[3], labels:[]}; order.push(model); }
+    qty[model].n++; qty[model].labels.push(label);
+  }
+  const sep = lang === 'en' ? ': ' : '：';
+  order.forEach(model => {
+    const q = qty[model];
+    lines.push(['', t('cFiber') + sep + model + (lang === 'en' ? ' (' : '（') +
+      t(q.kind) + (lang === 'zh' ? '，' : lang === 'ja' ? '、' : ', ') +
+      [...new Set(q.labels)].join(' + ') + (lang === 'en' ? ')' : '）'), q.n]);
+  });
+  return {ok:true, lines};
 }
 
 /* ---------- 界面状态 ---------- */
@@ -855,12 +951,12 @@ function parseCable(s) {
 
 function cableBlock(lines) {
   const rows = [], boxes = [];
-  lines.forEach(([cls, s]) => {
+  lines.forEach(([cls, s, qty]) => {
     if (cls === 'warn') boxes.push(`<div class="warnbox">${esc(s)}</div>`);
     else if (cls === 'err') boxes.push(`<div class="errbox">${esc(s)}</div>`);
     else {
       const [use, model, note] = parseCable(s);
-      rows.push(`<tr><td class="use">${esc(use)}</td><td class="mdl">${esc(model)}</td><td class="nt">${esc(note || '—')}</td></tr>`);
+      rows.push(`<tr><td class="use">${esc(use)}</td><td class="mdl">${esc(model)}</td><td class="nt">${esc((note || '—') + (qty && qty > 1 ? ' ×' + qty : ''))}</td></tr>`);
     }
   });
   const table = rows.length
@@ -877,11 +973,11 @@ function orderText(m, brake, lines) {
   const out = [t('orderList'),
     `${t('oMotor')}${lang === 'en' ? ': ' : '：'}${m[0] + (brake && m[12] ? 'B' : '')} ×1`,
     `${t('oAmp')}${lang === 'en' ? ': ' : '：'}${m[2]} ×1`];
-  (lines || []).forEach(([cls, s]) => {
+  (lines || []).forEach(([cls, s, qty]) => {
     if (cls === 'warn') out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${s.replace(/^⚠\s*/, '')}`);
     else if (cls !== 'err') {
       const [use, model, note] = parseCable(s);
-      out.push(`${use}${lang === 'en' ? ': ' : '：'}${model}${note ? (lang === 'en' ? ` (${note})` : `（${note}）`) : ''} ×1`);
+      out.push(`${use}${lang === 'en' ? ': ' : '：'}${model}${note ? (lang === 'en' ? ` (${note})` : `（${note}）`) : ''} ×${qty || 1}`);
     }
   });
   out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${t('ampNote').replace(/^(提醒|Note|注意)[：:]\s*/, '')}`);
@@ -992,11 +1088,14 @@ function selectMotor(isExample) {
         : `<div class="inertia">${esc(t('inertiaOk', {ratio:ratio.toFixed(2), max:m[8]}))}</div>`;
     }
     let lines = null;
-    if (dist > 0) {
-      const res = cableLines(m, dist, 'A1', 'H', brake);
-      lines = res.lines;
-      html += res.ok ? cableBlock(res.lines)
-        : res.lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail'), s.replace(/^✗\s*/, '')) : `<div class="info">${esc(s)}</div>`).join('');
+    const fiber = fiberLines('s');
+    if (dist > 0 || fiber.lines.length) {
+      const res = dist > 0 ? cableLines(m, dist, 'A1', 'H', brake) : {ok:true, lines:[]};
+      lines = res.lines.concat(fiber.lines);
+      const allOk = res.ok && fiber.ok;
+      html += allOk ? cableBlock(lines)
+        : lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail'), s.replace(/^✗\s*/, '')) : (cls === 'warn' ? `<div class="warnbox">${esc(s)}</div>` : '')).join('') +
+          (res.ok ? cableBlock(fiber.lines.filter(([cls]) => cls !== 'err')) : '');
     }
     html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
     html += copyButton(orderText(m, brake, lines));
@@ -1063,13 +1162,16 @@ function run(isExample) {
   const m = byBase[selectedMotor];
   const d = parseFloat($('distance').value);
   const brake = $('brake').checked;
-  const res = cableLines(m, d, leadVal, flexVal, brake);
+  const cable = cableLines(m, d, leadVal, flexVal, brake);
+  const fiber = fiberLines('c');
+  const res = {ok: cable.ok && fiber.ok, lines: cable.lines.concat(fiber.lines)};
   let html = '<div class="card first">';
   if (res.ok) html += `<div class="okbanner">${esc(t('cableOk'))}</div>`;
   html += `<div class="model">${esc(m[0] + (brake && m[12] ? 'B' : ''))} + ${esc(m[2])}</div>`;
   html += `<div class="specs">${esc(t('specsCable', {w:m[4], t:m[5], r:m[6], v:m[3], amp:m[2]}))}</div>`;
   html += res.ok ? cableBlock(res.lines)
-    : res.lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail2'), s.replace(/^✗\s*/, '')) : `<div class="info">${esc(s)}</div>`).join('');
+    : res.lines.filter(([cls]) => cls === 'err').map(([, s]) => errBox(t('cableFail2'), s.replace(/^✗\s*/, ''))).join('') +
+      cableBlock(res.lines.filter(([cls]) => cls !== 'err'));
   html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
   if (res.ok) html += copyButton(orderText(m, brake, res.lines));
   html += '</div>';
@@ -1090,6 +1192,30 @@ function checkModel(isExample) {
     [/^MR-PWS1CBL(\d+)M-A[12]-([LH])$/, {L:PWS1,H:PWS1}],
     [/^MR-BKS1CBL(\d+)M-A[12]-([LH])$/, {L:BKS1,H:BKS1}],
   ];
+  const j3bus = m.match(/^MR-J3BUS(\d+)M(-[AB])?$/);
+  if (j3bus) {
+    const valid = {'015':'','03':'','05':'','1':'','3':'','5':'-A','10':'-A','20':'-A','30':'-B','40':'-B','50':'-B'};
+    const okF = valid[j3bus[1]] !== undefined && valid[j3bus[1]] === (j3bus[2] || '');
+    const verdictF = (cls, mark, word, detail) =>
+      $('m_out').innerHTML = `<div class="card"><div class="verdict ${cls}">
+        <div class="mark">${mark}</div><div class="word">${esc(word)}</div>
+        <div class="detail">${esc(detail)}</div></div></div>`;
+    if (okF) verdictF('ok', '✓', t('vExists'), t('vExistsDetail', {m}));
+    else verdictF('bad', '✗', t('vNotExists'),
+      t('vNotDetail', {m, lens:'0.15 / 0.3 / 0.5 / 1 / 3 / 5 / 10 / 20 / 30 / 40 / 50'}));
+    return;
+  }
+  const scbus = m.match(/^SC-J3BUS(\d+)M-C$/);
+  if (scbus) {
+    const n = parseInt(scbus[1]);
+    const verdictS = (cls, mark, word, detail) =>
+      $('m_out').innerHTML = `<div class="card"><div class="verdict ${cls}">
+        <div class="mark">${mark}</div><div class="word">${esc(word)}</div>
+        <div class="detail">${esc(detail)}</div></div></div>`;
+    if (n >= 1 && n <= 100) verdictS('ok', '✓', t('vExists'), t('vExistsDetail', {m}));
+    else verdictS('bad', '✗', t('vNotExists'), t('vNotDetail', {m, lens:'1-100'}));
+    return;
+  }
   const verdict = (cls, mark, word, detail, extra) =>
     $('m_out').innerHTML = `<div class="card"><div class="verdict ${cls}">
       <div class="mark">${mark}</div><div class="word">${esc(word)}</div>

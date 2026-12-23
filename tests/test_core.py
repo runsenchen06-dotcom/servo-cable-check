@@ -5,7 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from servo_cable_check import (  # noqa: E402
-    MOTORS, check_cable_model, check_selection, select_motor)
+    MOTORS, check_cable_model, check_selection, select_motor,
+    select_sscnet_fiber)
 from servo_cable_check.mcp_server import handle  # noqa: E402
 
 
@@ -234,6 +235,67 @@ class SelectMotorTests(unittest.TestCase):
                                                 "distance_m": 8}}})
         self.assertFalse(resp["result"]["isError"])
         self.assertIn("candidates", resp["result"]["content"][0]["text"])
+
+
+class SscnetFiberTests(unittest.TestCase):
+    def test_chain_segments_and_quantities(self):
+        r = select_sscnet_fiber(30, axes=3, amp_spacing_m=0.5)
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual([s["model"] for s in r.fiber["segments"]],
+                         ["MR-J3BUS30M-B", "MR-J3BUS05M", "MR-J3BUS05M"])
+        self.assertEqual(r.fiber["quantities"],
+                         {"MR-J3BUS30M-B": 1, "MR-J3BUS05M": 2})
+
+    def test_length_options(self):
+        cases = [(0.1, "MR-J3BUS015M"), (0.3, "MR-J3BUS03M"),
+                 (2, "MR-J3BUS3M"), (4, "MR-J3BUS5M-A"),
+                 (15, "MR-J3BUS20M-A"), (21, "MR-J3BUS30M-B"),
+                 (50, "MR-J3BUS50M-B")]
+        for dist, model in cases:
+            r = select_sscnet_fiber(dist)
+            self.assertTrue(r.ok, (dist, r.errors))
+            self.assertEqual(r.fiber["segments"][0]["model"], model)
+
+    def test_over_50m_error(self):
+        r = select_sscnet_fiber(60, axes=2, amp_spacing_m=0.5)
+        self.assertFalse(r.ok)
+        self.assertIn("over the 50 m maximum", r.errors[0])
+        self.assertIn("SC-J3BUS", r.errors[0])
+
+    def test_in_check_selection_and_select_motor(self):
+        r = check_selection("HG-KR73BJK", "MR-J4-70B", 8, brake=True,
+                            sscnet_distance_m=30, axes=3, amp_spacing_m=0.5)
+        self.assertTrue(r.ok, r.errors)
+        self.assertIn("MR-J3BUS30M-B", models(r))
+        self.assertEqual(r.to_dict()["fiber"]["quantities"]["MR-J3BUS05M"], 2)
+        r2 = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                          voltage_class="200V", distance_m=8,
+                          sscnet_distance_m=10, axes=2)
+        self.assertTrue(r2.ok, r2.errors)
+        cable_models = [i["model"] for i in
+                        r2.candidates[0]["cables"]["items"]]
+        self.assertIn("MR-J3BUS10M-A", cable_models)
+
+    def test_check_model_fiber(self):
+        for model in ("MR-J3BUS015M", "MR-J3BUS3M", "MR-J3BUS20M-A",
+                      "MR-J3BUS50M-B", "SC-J3BUS60M-C"):
+            self.assertTrue(check_cable_model(model).ok, model)
+        for model in ("MR-J3BUS25M-A", "MR-J3BUS5M", "MR-J3BUS30M-A",
+                      "MR-J3BUS60M-B", "SC-J3BUS101M-C"):
+            r = check_cable_model(model)
+            self.assertFalse(r.ok, model)
+            self.assertIn("does not exist", r.errors[0])
+
+    def test_mcp_fiber(self):
+        resp = handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call",
+                       "params": {"name": "check_servo_cable_selection",
+                                  "arguments": {"motor": "HG-KR73BJK",
+                                                "distance_m": 8,
+                                                "sscnet_distance_m": 30,
+                                                "axes": 3,
+                                                "amp_spacing_m": 0.5}}})
+        self.assertFalse(resp["result"]["isError"])
+        self.assertIn("MR-J3BUS30M-B", resp["result"]["content"][0]["text"])
 
 
 if __name__ == "__main__":

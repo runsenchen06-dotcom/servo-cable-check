@@ -45,6 +45,17 @@ def _print(result, as_json: bool) -> int:
     return 0 if result.ok else 1
 
 
+def _add_sscnet(parser) -> None:
+    parser.add_argument("--sscnet-distance", type=float,
+                        help="controller to first amplifier in metres; "
+                             "adds SSCNET fiber selection")
+    parser.add_argument("--axes", type=int,
+                        help="amplifiers in the SSCNET daisy chain")
+    parser.add_argument("--amp-spacing", type=float, default=0.5,
+                        help="amplifier-to-amplifier distance in metres "
+                             "(default 0.5)")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="servo-cable-check",
@@ -65,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
                      help="H high-flex-life / L standard")
     sel.add_argument("--encoder-route", default="j3ens",
                      choices=["j3ens", "ekcbl", "direct"])
+    _add_sscnet(sel)
     sel.add_argument("--json", action="store_true")
 
     mot = sub.add_parser("select-motor",
@@ -84,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     mot.add_argument("--margin", type=float, default=1.0,
                      help="torque safety margin, e.g. 1.5")
     mot.add_argument("--max", type=int, default=5, dest="max_candidates")
+    _add_sscnet(mot)
     mot.add_argument("--json", action="store_true")
 
     chk = sub.add_parser("check-model", help="validate one cable part number (BOM line)")
@@ -100,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             lead=args.lead,
             flex=args.flex,
             encoder_route=args.encoder_route,
+            sscnet_distance_m=args.sscnet_distance,
+            axes=args.axes,
+            amp_spacing_m=args.amp_spacing,
         )
     elif args.command == "select-motor":
         result = select_motor(
@@ -113,6 +129,9 @@ def main(argv: list[str] | None = None) -> int:
             torque_margin=args.margin,
             power_kw=args.power_kw,
             max_candidates=args.max_candidates,
+            sscnet_distance_m=args.sscnet_distance,
+            axes=args.axes,
+            amp_spacing_m=args.amp_spacing,
         )
     else:
         result = check_cable_model(args.model)

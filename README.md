@@ -49,6 +49,9 @@ Web calculator (no install, runs entirely in your browser):
    full cable set as plain text and paste it to purchasing or your
    supplier. Results also warn that MR-J4-□B is the SSCNET fiber
    network type — pulse/analog control needs the same-capacity A type.
+   Give the controller-to-amplifier distance and axis count and the
+   SSCNET fiber segments (MR-J3BUS, 50 m max per segment) are selected
+   too.
 6. **MCP server** so Codex / Claude Code / other MCP clients call the
    selection and checks instead of guessing models.
 7. **Web calculator** in Chinese / English / Japanese, no install:
@@ -56,7 +59,7 @@ Web calculator (no install, runs entirely in your browser):
    (source: `web/index.html`, no build step, no tracking, inputs never
    leave your device). Mobile view: [assets/screenshot-mobile.png](assets/screenshot-mobile.png).
 
-## Scope (v0.3)
+## Scope (v0.4)
 
 - All 78 motors in the HG manual: HG-MR (5), HG-KR (5), HG-SR (20,
   200 V and 400 V), HG-JR (48, 1000/1500/3000 r/min, 200 V and 400 V).
