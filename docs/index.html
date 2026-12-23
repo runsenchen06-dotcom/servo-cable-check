@@ -13,15 +13,18 @@
   body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
          margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 20px 14px 32px; }
+  .toprow { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   h1 { font-size: 24px; margin: 4px 0 6px; }
   .intro { margin: 0 0 18px; color: #333; font-size: 16px; }
+  .langbtn { flex: none; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--accent);
+    border-radius: 999px; background: #fff; color: var(--accent-dark); font: inherit;
+    font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px; }
 
-  /* 三个大标签 */
   .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
   .tab { appearance: none; border: 2px solid var(--border); background: var(--card);
          border-radius: 14px; padding: 12px 6px; min-height: 72px; cursor: pointer;
          font: inherit; color: var(--text); text-align: center; }
-  .tab .t { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .tab .t { display: block; font-size: 15px; font-weight: 700; }
   .tab .s { display: block; font-size: 12px; color: var(--grey); margin-top: 3px; }
   .tab[aria-selected="true"] { border-color: var(--accent); background: #e8f1fa; }
   .tab[aria-selected="true"] .s { color: var(--accent-dark); }
@@ -33,6 +36,7 @@
   .panel .lead { margin: 0 0 14px; color: var(--grey); font-size: 14px; }
 
   .field { margin: 16px 0; }
+  .field[hidden] { display: none; }
   .field > label, .field > .flabel { display: block; font-weight: 700; font-size: 16px; }
   .hint { display: block; color: var(--grey); font-size: 13px; font-weight: 400; margin-top: 2px; }
   .inputwrap { position: relative; margin-top: 8px; }
@@ -41,10 +45,11 @@
     border-radius: 10px; background: #fff; color: var(--text); }
   .inputwrap .unit { position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
                      color: var(--grey); font-size: 15px; pointer-events: none; }
-  .inputwrap input { padding-right: 64px; }
+  .inputwrap input { padding-right: 76px; }
   .field select { margin-top: 8px; min-height: 52px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 460px) { .row2 { grid-template-columns: 1fr; } }
 
-  /* 分段选择（转矩/功率、电压、出线、弯曲） */
   .seg { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
   .seg button { flex: 1; min-width: 100px; min-height: 52px; padding: 8px 6px;
     border: 1.5px solid var(--border); border-radius: 10px; background: #fff;
@@ -53,7 +58,6 @@
   .seg button[aria-pressed="true"] { border-color: var(--accent); background: #e8f1fa; color: var(--accent-dark); }
   .seg button[aria-pressed="true"] .s { color: var(--accent-dark); }
 
-  /* 电机点选列表（搜索 + 筛选 + 分组） */
   .searchwrap input { padding-right: 14px; }
   .filterlabel { font-weight: 700; font-size: 14px; color: #333; margin: 14px 0 0; }
   .seg.small button { min-width: 0; min-height: 48px; font-size: 15px; }
@@ -90,6 +94,10 @@
   .bigbtn { width: 100%; margin-top: 20px; padding: 16px; font-size: 18px; font-weight: 700;
     color: #fff; background: var(--accent); border: none; border-radius: 12px; cursor: pointer; min-height: 58px; }
   .bigbtn:active { background: var(--accent-dark); }
+  .copybtn { width: 100%; margin-top: 14px; min-height: 52px; padding: 12px; font-size: 16px;
+    font-weight: 700; color: var(--accent-dark); background: #e8f1fa; border: 1.5px solid var(--accent);
+    border-radius: 10px; cursor: pointer; font-family: inherit; }
+  .copybtn.done { background: var(--green-bg); border-color: var(--green); color: var(--green); }
 
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .chips button { min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--border);
@@ -101,6 +109,8 @@
   .results { margin-top: 14px; }
   .summary { font-size: 16px; font-weight: 700; margin: 6px 0 12px; }
   .info { background: #eef3f8; border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 15px; }
+  .ampnote { background: #eef3f8; border-radius: 10px; padding: 9px 12px; margin-top: 12px;
+    font-size: 13.5px; color: #33506e; }
   .note { color: var(--grey); font-size: 14px; margin-top: 14px; }
 
   .card { border: 1.5px solid var(--border); border-radius: 14px; padding: 16px 14px; margin: 12px 0; background: #fff; }
@@ -148,192 +158,458 @@
 </head>
 <body>
 <div class="wrap">
-<h1>三菱伺服选型与电缆校验器</h1>
-<p class="intro">填几个数，帮你选三菱 HG 系列电机、放大器和整套线缆；也能查一个型号到底存不存在，防报价单上的假型号。</p>
+<div class="toprow">
+  <h1 data-i18n="title"></h1>
+  <button class="langbtn" id="langbtn" type="button" onclick="toggleLang()"></button>
+</div>
+<p class="intro" data-i18n="intro"></p>
 
 <div class="tabs" role="tablist">
   <button class="tab" role="tab" aria-selected="true" data-tab="panel-select">
-    <span class="t">① 帮我选电机</span><span class="s">还不知道用哪台</span></button>
+    <span class="t" data-i18n="tab1"></span><span class="s" data-i18n="tab1s"></span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="panel-cable">
-    <span class="t">② 配线缆</span><span class="s">我有电机了</span></button>
+    <span class="t" data-i18n="tab2"></span><span class="s" data-i18n="tab2s"></span></button>
   <button class="tab" role="tab" aria-selected="false" data-tab="panel-model">
-    <span class="t">③ 查型号</span><span class="s">防假型号</span></button>
+    <span class="t" data-i18n="tab3"></span><span class="s" data-i18n="tab3s"></span></button>
 </div>
 
 <!-- ① 选型 -->
 <section class="panel" id="panel-select">
-  <h2>帮我选电机</h2>
-  <p class="lead">告诉我负载要多大劲、转多快，下面直接排出能用的电机、放大器和整套线缆，排在最前面的最省。</p>
+  <h2 data-i18n="selH"></h2>
+  <p class="lead" data-i18n="selLead"></p>
 
   <div class="field">
-    <span class="flabel">你知道哪个数？</span>
+    <span class="flabel" data-i18n="knowWhat"></span>
     <div class="seg" id="s_mode">
-      <button type="button" data-v="torque" aria-pressed="true">我知道转矩</button>
-      <button type="button" data-v="power" aria-pressed="false">我知道功率</button>
+      <button type="button" data-v="torque" aria-pressed="true" data-i18n="modeTorque"></button>
+      <button type="button" data-v="power" aria-pressed="false" data-i18n="modePower"></button>
+      <button type="button" data-v="load" aria-pressed="false" data-i18n="modeLoad"></button>
     </div>
   </div>
 
   <div class="field" id="f_torque">
-    <label for="s_torque">负载转矩
-      <span class="hint">电机轴上要出的劲。不知道转矩、只知道功率，点上面「我知道功率」。</span></label>
+    <label for="s_torque"><span data-i18n="torque"></span>
+      <span class="hint" data-i18n="torqueHint"></span></label>
     <div class="inputwrap"><input id="s_torque" type="number" inputmode="decimal" value="2" step="0.1" min="0"><span class="unit">N·m</span></div>
   </div>
 
   <div class="field" id="f_power" hidden>
-    <label for="s_power">负载功率
-      <span class="hint">会按 9550×功率÷转速 自动换算成转矩。</span></label>
-    <div class="inputwrap"><input id="s_power" type="number" inputmode="decimal" step="0.1" min="0" placeholder="比如 0.75"><span class="unit">kW</span></div>
+    <label for="s_power"><span data-i18n="power"></span>
+      <span class="hint" data-i18n="powerHint"></span></label>
+    <div class="inputwrap"><input id="s_power" type="number" inputmode="decimal" step="0.1" min="0" data-i18n-ph="powerPh"><span class="unit">kW</span></div>
   </div>
 
-  <div class="field">
-    <label for="s_speed">需要转速
-      <span class="hint">电机要转多快，填最高需要的转速。</span></label>
+  <div id="f_load" hidden>
+    <div class="field">
+      <span class="flabel" data-i18n="drive"></span>
+      <div class="seg" id="s_drive">
+        <button type="button" data-v="screw" aria-pressed="true" data-i18n="driveScrew"></button>
+        <button type="button" data-v="pulley" aria-pressed="false"><span data-i18n="drivePulley"></span><span class="s" data-i18n="drivePulleyS"></span></button>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="s_mass"><span data-i18n="mass"></span>
+          <span class="hint" data-i18n="massHint"></span></label>
+        <div class="inputwrap"><input id="s_mass" type="number" inputmode="decimal" value="50" step="1" min="0"><span class="unit">kg</span></div>
+      </div>
+      <div class="field">
+        <label for="s_lead"><span id="leadLabel"></span>
+          <span class="hint" id="leadHint"></span></label>
+        <div class="inputwrap"><input id="s_lead" type="number" inputmode="decimal" value="10" step="1" min="0"><span class="unit">mm</span></div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="s_vspeed"><span data-i18n="vspeed"></span>
+          <span class="hint" data-i18n="vspeedHint"></span></label>
+        <div class="inputwrap"><input id="s_vspeed" type="number" inputmode="decimal" value="500" step="10" min="0"><span class="unit">mm/s</span></div>
+      </div>
+      <div class="field">
+        <span class="flabel" data-i18n="direction"></span>
+        <div class="seg" id="s_dir">
+          <button type="button" data-v="vertical" aria-pressed="true" data-i18n="dirV"></button>
+          <button type="button" data-v="horizontal" aria-pressed="false" data-i18n="dirH"></button>
+        </div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="s_eff"><span data-i18n="eff"></span>
+          <span class="hint" data-i18n="effHint"></span></label>
+        <div class="inputwrap"><input id="s_eff" type="number" inputmode="decimal" value="0.9" step="0.01" min="0" max="1"><span class="unit">η</span></div>
+      </div>
+      <div class="field" id="f_friction" hidden>
+        <label for="s_mu"><span data-i18n="mu"></span>
+          <span class="hint" data-i18n="muHint"></span></label>
+        <div class="inputwrap"><input id="s_mu" type="number" inputmode="decimal" value="0.1" step="0.01" min="0"><span class="unit">μ</span></div>
+      </div>
+    </div>
+    <div class="field">
+      <label for="s_margin_load"><span data-i18n="margin"></span>
+        <span class="hint" data-i18n="marginLoadHint"></span></label>
+      <div class="inputwrap"><input id="s_margin_load" type="number" inputmode="decimal" value="1.5" step="0.1" min="0.1"><span class="unit" data-i18n="times"></span></div>
+    </div>
+  </div>
+
+  <div class="field" id="f_speed">
+    <label for="s_speed"><span data-i18n="speed"></span>
+      <span class="hint" data-i18n="speedHint"></span></label>
     <div class="inputwrap"><input id="s_speed" type="number" inputmode="numeric" value="3000" step="100" min="0"><span class="unit">r/min</span></div>
   </div>
 
   <div class="field">
-    <span class="flabel">电源电压
-      <span class="hint">看现场电源：200V 级用 200V 电源；现场是三相 380V，就选 400V 级。</span></span>
+    <span class="flabel"><span data-i18n="voltage"></span>
+      <span class="hint" data-i18n="voltageHint"></span></span>
     <div class="seg" id="s_voltage">
-      <button type="button" data-v="" aria-pressed="false">不限</button>
+      <button type="button" data-v="" aria-pressed="false" data-i18n="any"></button>
       <button type="button" data-v="200V" aria-pressed="true">200V</button>
-      <button type="button" data-v="400V" aria-pressed="false">400V 级<span class="s">三相 380V 用</span></button>
+      <button type="button" data-v="400V" aria-pressed="false"><span data-i18n="v400"></span><span class="s" data-i18n="v400s"></span></button>
     </div>
   </div>
 
   <label class="checkrow">
     <input id="s_brake" type="checkbox" checked>
-    <span><span class="t">带抱闸</span>
-      <span class="hint">断电要抱住轴就勾，垂直轴必勾；水平轴一般不用。</span></span>
+    <span><span class="t" data-i18n="brake"></span>
+      <span class="hint" data-i18n="brakeHint"></span></span>
   </label>
 
   <div class="field">
-    <label for="s_distance">走线距离
-      <span class="hint">放大器到电机的线长，往大了估。填了会把整套线缆一起配出来；不填只选电机。</span></label>
-    <div class="inputwrap"><input id="s_distance" type="number" inputmode="decimal" value="8" step="0.1" min="0"><span class="unit">米</span></div>
+    <label for="s_distance"><span data-i18n="distance"></span>
+      <span class="hint" data-i18n="distanceHint"></span></label>
+    <div class="inputwrap"><input id="s_distance" type="number" inputmode="decimal" value="8" step="0.1" min="0"><span class="unit" data-i18n="metre"></span></div>
   </div>
 
   <details class="adv">
-    <summary>高级选项（不懂就别动）</summary>
+    <summary data-i18n="adv"></summary>
     <div class="field">
-      <label for="s_inertia">负载惯量
-        <span class="hint">负载换算到电机轴的惯量。不知道就空着，选型照常出，只是没法判断惯量比合不合适。</span></label>
-      <div class="inputwrap"><input id="s_inertia" type="number" inputmode="decimal" step="0.0001" min="0" placeholder="可空"><span class="unit">kg·m²</span></div>
+      <label for="s_inertia"><span data-i18n="inertia"></span>
+        <span class="hint" data-i18n="inertiaHint"></span></label>
+      <div class="inputwrap"><input id="s_inertia" type="number" inputmode="decimal" step="0.0001" min="0" data-i18n-ph="optional"><span class="unit">kg·m²</span></div>
     </div>
     <div class="field">
-      <label for="s_margin">转矩裕量
-        <span class="hint">想留余量就填 1.2，意思是按 1.2 倍转矩选。不懂就留 1。</span></label>
-      <div class="inputwrap"><input id="s_margin" type="number" inputmode="decimal" value="1" step="0.1" min="0.1"><span class="unit">倍</span></div>
+      <label for="s_margin"><span data-i18n="margin"></span>
+        <span class="hint" data-i18n="marginHint"></span></label>
+      <div class="inputwrap"><input id="s_margin" type="number" inputmode="decimal" value="1" step="0.1" min="0.1"><span class="unit" data-i18n="times"></span></div>
     </div>
     <div class="field">
-      <label for="s_series">只看某个系列
-        <span class="hint">一般选「不限」就行。</span></label>
+      <label for="s_series"><span data-i18n="seriesOnly"></span>
+        <span class="hint" data-i18n="seriesHint"></span></label>
       <select id="s_series">
-        <option value="">不限</option><option>HG-MR</option><option>HG-KR</option>
+        <option value="" data-i18n="any"></option><option>HG-MR</option><option>HG-KR</option>
         <option>HG-SR</option><option>HG-JR</option>
       </select>
     </div>
   </details>
 
-  <button class="bigbtn" onclick="selectMotor(false)">帮我选</button>
-  <div class="example-note" id="s_example">下面是示例结果（转矩 2 N·m、3000 转、200V、带抱闸、线长 8 米）。改成你的数，再点「帮我选」。</div>
+  <button class="bigbtn" onclick="selectMotor(false)" data-i18n="selBtn"></button>
+  <div class="example-note" id="s_example"></div>
   <div class="results" id="s_out"></div>
 </section>
 
 <!-- ② 配线缆 -->
 <section class="panel" id="panel-cable" hidden>
-  <h2>我有电机了，配线缆</h2>
-  <p class="lead">选好电机、填走线距离，编码器线、动力线、抱闸线和要配的接头一次配齐。</p>
+  <h2 data-i18n="cableH"></h2>
+  <p class="lead" data-i18n="cableLead"></p>
 
   <div class="field">
-    <label for="m_search">电机型号
-      <span class="hint">搜型号或功率，再点选你已经定的电机，不用一台台翻。</span></label>
-    <div class="inputwrap searchwrap"><input id="m_search" type="search" placeholder="如 KR73、750、SR1524" autocomplete="off" spellcheck="false"></div>
-    <div class="filterlabel">系列</div>
+    <label for="m_search"><span data-i18n="motorModel"></span>
+      <span class="hint" data-i18n="motorHint"></span></label>
+    <div class="inputwrap searchwrap"><input id="m_search" type="search" data-i18n-ph="searchPh" autocomplete="off" spellcheck="false"></div>
+    <div class="filterlabel" data-i18n="series"></div>
     <div class="seg small" id="m_series">
-      <button type="button" data-v="" aria-pressed="true">全部</button>
+      <button type="button" data-v="" aria-pressed="true" data-i18n="all"></button>
       <button type="button" data-v="HG-MR" aria-pressed="false">MR</button>
       <button type="button" data-v="HG-KR" aria-pressed="false">KR</button>
       <button type="button" data-v="HG-SR" aria-pressed="false">SR</button>
       <button type="button" data-v="HG-JR" aria-pressed="false">JR</button>
     </div>
-    <div class="filterlabel">电压</div>
+    <div class="filterlabel" data-i18n="voltage"></div>
     <div class="seg small" id="m_voltage">
-      <button type="button" data-v="" aria-pressed="true">全部</button>
+      <button type="button" data-v="" aria-pressed="true" data-i18n="all"></button>
       <button type="button" data-v="200V" aria-pressed="false">200V</button>
       <button type="button" data-v="400V" aria-pressed="false">400V</button>
     </div>
     <div class="picked" id="m_picked"></div>
     <div class="mcount" id="m_count"></div>
-    <div class="mlist" id="m_list" role="listbox" aria-label="电机列表"></div>
+    <div class="mlist" id="m_list" role="listbox"></div>
   </div>
 
   <div class="field">
-    <label for="distance">走线距离
-      <span class="hint">放大器到电机的线长，往大了估。编码器线最长 50 米，超过就没有成品线。</span></label>
-    <div class="inputwrap"><input id="distance" type="number" inputmode="decimal" value="48" min="0.1" step="0.1"><span class="unit">米</span></div>
+    <label for="distance"><span data-i18n="distance"></span>
+      <span class="hint" data-i18n="distanceHint2"></span></label>
+    <div class="inputwrap"><input id="distance" type="number" inputmode="decimal" value="48" min="0.1" step="0.1"><span class="unit" data-i18n="metre"></span></div>
   </div>
 
   <div class="field">
-    <span class="flabel">出线方向（HG-MR / HG-KR 才分）
-      <span class="hint">电机上的线从哪边出，看安装空间哪边顺手。</span></span>
+    <span class="flabel"><span data-i18n="leadDir"></span>
+      <span class="hint" data-i18n="leadHint"></span></span>
     <div class="seg" id="lead">
-      <button type="button" data-v="A1" aria-pressed="true">A1<span class="s">负载侧出线</span></button>
-      <button type="button" data-v="A2" aria-pressed="false">A2<span class="s">反负载侧出线</span></button>
+      <button type="button" data-v="A1" aria-pressed="true">A1<span class="s" data-i18n="leadA1"></span></button>
+      <button type="button" data-v="A2" aria-pressed="false">A2<span class="s" data-i18n="leadA2"></span></button>
     </div>
   </div>
 
   <div class="field">
-    <span class="flabel">线会不会动？</span>
+    <span class="flabel" data-i18n="flexQ"></span>
     <div class="seg" id="flex">
-      <button type="button" data-v="H" aria-pressed="true">会动<span class="s">拖链里 / 跟着机构动，选 H 高弯曲</span></button>
-      <button type="button" data-v="L" aria-pressed="false">不动<span class="s">固定走线，选 L 标准</span></button>
+      <button type="button" data-v="H" aria-pressed="true"><span data-i18n="flexH"></span><span class="s" data-i18n="flexHs"></span></button>
+      <button type="button" data-v="L" aria-pressed="false"><span data-i18n="flexL"></span><span class="s" data-i18n="flexLs"></span></button>
     </div>
   </div>
 
   <label class="checkrow">
     <input id="brake" type="checkbox" checked>
-    <span><span class="t">带抱闸</span>
-      <span class="hint">电机带电磁抱闸就勾，会把抱闸线一起配出来。</span></span>
+    <span><span class="t" data-i18n="brake"></span>
+      <span class="hint" data-i18n="brakeHint2"></span></span>
   </label>
 
-  <button class="bigbtn" onclick="run(false)">配线缆</button>
-  <div class="example-note" id="c_example">下面是示例结果（HG-KR73、线长 48 米）。改成你的电机和距离，再点「配线缆」。</div>
+  <button class="bigbtn" onclick="run(false)" data-i18n="cableBtn"></button>
+  <div class="example-note" id="c_example"></div>
   <div class="results" id="out"></div>
 </section>
 
 <!-- ③ 查型号 -->
 <section class="panel" id="panel-model" hidden>
-  <h2>查型号存不存在</h2>
-  <p class="lead">把报价单或 BOM 上的线缆型号粘进来，一次查一行。查不到的型号先别下单，可能是编出来的。</p>
+  <h2 data-i18n="modelH"></h2>
+  <p class="lead" data-i18n="modelLead"></p>
 
   <div class="field">
-    <label for="model">线缆型号
-      <span class="hint">比如 MR-J3ENSCBL50M-H，大小写都行。</span></label>
+    <label for="model"><span data-i18n="cableModel"></span>
+      <span class="hint" data-i18n="cableModelHint"></span></label>
     <div class="inputwrap"><input id="model" type="text" value="MR-J3ENSCBL55M-H" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
     <div class="chips">
-      <button type="button" onclick="tryModel('MR-J3ENSCBL55M-H')">试试 MR-J3ENSCBL55M-H</button>
-      <button type="button" onclick="tryModel('MR-J3ENSCBL50M-H')">试试 MR-J3ENSCBL50M-H</button>
-      <button type="button" onclick="tryModel('MR-PWCNS4')">试试 MR-PWCNS4</button>
+      <button type="button" onclick="tryModel('MR-J3ENSCBL55M-H')"><span data-i18n="tryIt"></span> MR-J3ENSCBL55M-H</button>
+      <button type="button" onclick="tryModel('MR-J3ENSCBL50M-H')"><span data-i18n="tryIt"></span> MR-J3ENSCBL50M-H</button>
+      <button type="button" onclick="tryModel('MR-PWCNS4')"><span data-i18n="tryIt"></span> MR-PWCNS4</button>
     </div>
   </div>
 
-  <button class="bigbtn" onclick="checkModel(false)">查这个型号</button>
-  <div class="example-note" id="m_example">下面是示例结果。换成你要查的型号，再点「查这个型号」。</div>
+  <button class="bigbtn" onclick="checkModel(false)" data-i18n="modelBtn"></button>
+  <div class="example-note" id="m_example"></div>
   <div class="results" id="m_out"></div>
 </section>
 
-<footer>
-  独立开源工具，与三菱电机无关。数据按 HG 系列手册核对，来源与适用范围见仓库 docs/data-sources.md；
-  下单前请对照现行官方手册确认。绝对位置电池 MR-BAT6V1BJ（接放大器 CN4），
-  可选电池中继线 MR-BT6VCBL03M。<br>
-  源码与问题反馈：<a href="https://github.com/runsenchen06-dotcom/servo-cable-check">github.com/runsenchen06-dotcom/servo-cable-check</a>
-</footer>
+<footer data-i18n-html="footer"></footer>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+/* ---------- i18n ---------- */
+const STR = {
+zh: {
+  title:'三菱伺服选型与电缆校验器', langBtn:'EN',
+  intro:'填几个数，帮你选三菱 HG 系列电机、放大器和整套线缆；也能查一个型号到底存不存在，防报价单上的假型号。',
+  tab1:'① 帮我选电机', tab1s:'还不知道用哪台', tab2:'② 配线缆', tab2s:'我有电机了',
+  tab3:'③ 查型号', tab3s:'防假型号',
+  selH:'帮我选电机', selLead:'告诉我负载要多大劲、转多快，下面直接排出能用的电机、放大器和整套线缆，排在最前面的最省。',
+  knowWhat:'你知道哪个数？', modeTorque:'我知道转矩', modePower:'我知道功率', modeLoad:'我只知道负载',
+  torque:'负载转矩', torqueHint:'电机轴上要出的劲。不知道转矩、只知道功率，点上面「我知道功率」。',
+  power:'负载功率', powerHint:'会按 9550×功率÷转速 自动换算成转矩。', powerPh:'比如 0.75',
+  drive:'传动方式', driveScrew:'丝杆', drivePulley:'皮带轮', drivePulleyS:'齿轮齿条也按轮径算',
+  mass:'负载重量', massHint:'要搬动的东西多重，含滑台/夹具一起估。',
+  leadScrew:'丝杆导程', leadScrewHint:'丝杆转一圈，负载走多少毫米。',
+  leadPulley:'轮直径', leadPulleyHint:'皮带轮或齿轮的直径（节圆直径）。',
+  vspeed:'移动速度', vspeedHint:'负载要跑多快，填最高速度。',
+  direction:'运动方向', dirV:'垂直（上下）', dirH:'水平',
+  eff:'传动效率', effHint:'丝杆一般 0.9，皮带 0.95，不懂就用默认。',
+  mu:'摩擦系数', muHint:'水平移动的摩擦，导轨一般 0.05~0.15，不懂就用 0.1。',
+  margin:'转矩裕量', marginHint:'想留余量就填 1.2，意思是按 1.2 倍转矩选。不懂就留 1。',
+  marginLoadHint:'负载估算是匀速的，没算加速，裕量建议至少 1.5。',
+  times:'倍', optional:'可空',
+  speed:'需要转速', speedHint:'电机要转多快，填最高需要的转速。',
+  voltage:'电源电压', voltageHint:'看现场电源：200V 级用 200V 电源；现场是三相 380V，就选 400V 级。',
+  any:'不限', all:'全部', v400:'400V 级', v400s:'三相 380V 用',
+  brake:'带抱闸', brakeHint:'断电要抱住轴就勾，垂直轴必勾；水平轴一般不用。',
+  brakeHint2:'电机带电磁抱闸就勾，会把抱闸线一起配出来。',
+  distance:'走线距离', distanceHint:'放大器到电机的线长，往大了估。填了会把整套线缆一起配出来；不填只选电机。',
+  distanceHint2:'放大器到电机的线长，往大了估。编码器线最长 50 米，超过就没有成品线。',
+  metre:'米', adv:'高级选项（不懂就别动）',
+  inertia:'负载惯量', inertiaHint:'负载换算到电机轴的惯量。不知道就空着，选型照常出，只是没法判断惯量比合不合适。',
+  seriesOnly:'只看某个系列', seriesHint:'一般选「不限」就行。', series:'系列',
+  selBtn:'帮我选', cableBtn:'配线缆', modelBtn:'查这个型号',
+  cableH:'我有电机了，配线缆', cableLead:'选好电机、填走线距离，编码器线、动力线、抱闸线和要配的接头一次配齐。',
+  motorModel:'电机型号', motorHint:'搜型号或功率，再点选你已经定的电机，不用一台台翻。',
+  searchPh:'如 KR73、750、SR1524',
+  leadDir:'出线方向（HG-MR / HG-KR 才分）', leadHint:'电机上的线从哪边出，看安装空间哪边顺手。',
+  leadA1:'负载侧出线', leadA2:'反负载侧出线',
+  flexQ:'线会不会动？', flexH:'会动', flexHs:'拖链里 / 跟着机构动，选 H 高弯曲',
+  flexL:'不动', flexLs:'固定走线，选 L 标准',
+  modelH:'查型号存不存在', modelLead:'把报价单或 BOM 上的线缆型号粘进来，一次查一行。查不到的型号先别下单，可能是编出来的。',
+  cableModel:'线缆型号', cableModelHint:'比如 MR-J3ENSCBL50M-H，大小写都行。', tryIt:'试试',
+  footer:'独立开源工具，与三菱电机无关。数据按 HG 系列手册核对，来源与适用范围见仓库 docs/data-sources.md；下单前请对照现行官方手册确认。绝对位置电池 MR-BAT6V1BJ（接放大器 CN4），可选电池中继线 MR-BT6VCBL03M。<br>源码与问题反馈：<a href="https://github.com/runsenchen06-dotcom/servo-cable-check">github.com/runsenchen06-dotcom/servo-cable-check</a>',
+  exSel:'下面是示例结果（转矩 2 N·m、3000 转、200V、带抱闸、线长 8 米）。改成你的数，再点「帮我选」。',
+  exCable:'下面是示例结果（HG-KR73、线长 48 米）。改成你的电机和距离，再点「配线缆」。',
+  exModel:'下面是示例结果。换成你要查的型号，再点「查这个型号」。',
+  changed:'你改了数，点「{btn}」重新算。',
+  ampNote:'提醒：MR-J4-□B 是 SSCNET 光纤网络型，要配三菱运动控制器；用脉冲/模拟量控制的选同容量 A 型（MR-J4-□A），下单前核对控制器。',
+  copyBtn:'复制订货清单', copied:'已复制 ✓', copyFail:'复制失败，请长按选中结果手动复制',
+  orderList:'订货清单', oMotor:'电机', oAmp:'放大器', oNote:'注意',
+  picked:'已选：{m}（{w}W / {v}）', count:'共 {n} 台，点一台选它：', group:'{s} · {n} 台',
+  rowSpec:'{w}W · {r}转 · {v}', empty:'没找到，换个关键词或清掉筛选。', clear:'清除筛选',
+  thUse:'用途', thModel:'型号', thNote:'说明',
+  powerConv:'负载转矩 = 9550×{p}kW ÷ {s}r/min = <b>{t} N·m</b>，按这个转矩选。',
+  loadCalc:'按你的负载估算：{force}；转矩 T = {t} N·m；负载惯量 J = {j} kg·m²；电机转速 = {rpm} r/min。按这些数选，惯量比也一起核。',
+  forceV:'垂直提 {m}kg，力 F = {m}×9.8 = {f} N',
+  forceH:'水平推 {m}kg，摩擦力 F = {mu}×{m}×9.8 = {f} N',
+  loadWarn:'这是匀速估算，没算加速转矩和丝杆/轮子自身的惯量，裕量建议 ≥1.5（已默认 1.5，可改）。加速快、启停频繁的，要再加大裕量。',
+  errMissing:'还差个数',
+  errTorqueSpeed:'转矩和转速要填正数，检查一下再点「帮我选」。',
+  errPowerSpeed:'功率和转速要填正数，检查一下再点「帮我选」。',
+  errLoad:'负载重量、{lead}、移动速度都要填正数，效率要在 0~1 之间，检查一下再点「帮我选」。',
+  noFit:'没有够用的电机',
+  noFitSpeed:'转矩够的电机，额定转速最高只有 {max} r/min，低于你要的 {speed} r/min（额定转速是连续上限，最高转速只能短时）。怎么办：降低转速要求，或加减速机让电机转慢点、劲变大。',
+  noFitTorque:'转矩×裕量 {t} N·m 超出范围内最大额定转矩。怎么办：加减速机，或两台电机并轴分担。',
+  fitSummary:'共 {n} 台够用，下面是最小的 {k} 台，越靠前越省：',
+  recommended:'推荐',
+  specs:'{w}W · 额定转矩 {t} N·m · 额定转速 {r} r/min · {v} 级{brake}',
+  withBrake:' · 带抱闸',
+  specsCable:'{w}W · 额定转矩 {t} N·m · 额定转速 {r} r/min · {v} 级，推荐放大器 {amp}',
+  barLabel:'用了额定转矩的 <b>{pct}%</b>{hot}',
+  barHot:'（很满，确认负载没估小）',
+  inertiaOver:'⚠ 惯量比 {ratio} 倍，超过手册推荐的 {max} 倍，整定会困难。怎么办：选大一号电机，或加减速机。',
+  inertiaOk:'惯量比 {ratio} 倍，手册推荐不超过 {max} 倍 ✓ 合适',
+  cableFail:'线缆配不出来', cableOk:'✓ 线缆选型成立，照下面配齐就行', cableFail2:'配不出来',
+  selNote:'提醒：这里按额定转矩和额定转速选。峰值转矩、负载率、再生能量，要按实际运动曲线再核一遍。',
+  vExists:'存在', vNotExists:'不存在', vUnknown:'无法确认',
+  vExistsDetail:'{m} 在手册长度选项内，可以订。',
+  vExistsExact:'{m} 是手册里的接线选件，可以订。',
+  vNotDetail:'{m} 这个型号没有：这个系列只有 {lens} 米。报价单上写这个数，多半是编的或写错了。',
+  vUnknownDetail:'{m} 不在本工具数据库里。先按“可能是编的型号”处理，对照手册确认了再下单。',
+  ekcblWarn:'⚠ 这是 4 线式：放大器参数要设成 4 线式编码器（[Pr. PC04]），不设会报 AL.16。',
+  cDistErr:'距离要填正数',
+  cNoBrake:'✗ {m} 手册里没有带抱闸版本（JR 1500r/min 22kW起、1000r/min 15kW起）。',
+  cOver50:'✗ {d} 米超过编码器线 50 米上限，没有这种成品线（55M/65M/70M 型号不存在）。',
+  cOver50Fix:'办法：放大器挪近，或放大器进远程小柜、主柜到小柜走 SSCNET 光纤（单段也最长 50 米，可级联）。',
+  cEnc:'编码器线：MR-ENECBL{n}M-H-MTH（IP67，此电机不用 MR-J3ENSCBL）',
+  cEncStd:'编码器线：MR-J3ENSCBL{n}M-{flex}（IP67）',
+  cEncNoLen:'✗ MR-J3ENSCBL-{flex} 没有能覆盖 {d} 米的长度（只有 {lens} 米），标准型最长 30 米，40/50 米要用 -H。',
+  cShort:'电机侧短线：MR-J3JSCBL03M-{lead}-L（0.3 米，MR/KR 必须配）',
+  cPower:'动力线：MR-PWS1CBL{n}M-{lead}-{flex}',
+  cBrake:'抱闸线：MR-BKS1CBL{n}M-{lead}-{flex}（抱闸电源 DC24V）',
+  cLongWarn:'⚠ 动力/抱闸成品线只有 2/5/10 米，{d} 米须自制（中继短线 MR-PWS2CBL03M-{lead}-L / MR-BKS2CBL03M-{lead}-L + 自备线），不存在更长的成品型号；长距离注意压降。',
+  cAccEcnm:'附件：自制编码器线用接头组件 MR-ECNM（EKCBL 型）',
+  cPowerTerm:'动力线：自制，接电机端子箱（手册未列动力接头组件，按额定电流选线规、算压降）',
+  cFan:'冷却风扇电源接头组件：MR-PWCNF',
+  cPowerKit:'动力线：自制 + 接头组件 {kit}',
+  cBrakeKit:'抱闸线：自制 + 接头组件 {kit}（抱闸电源 DC24V）',
+  cAccEnecns:'附件：自制编码器线用接头组件 MR-ENECNS',
+  cAccJ3scns:'附件：自制编码器线用接头组件 MR-J3SCNS / MR-ENCNS2',
+  cCable:'线缆'
+},
+en: {
+  title:'Mitsubishi Servo Selection & Cable Checker', langBtn:'中文',
+  intro:'Enter a few numbers to pick a Mitsubishi HG-series motor, amplifier and the full cable set — or check whether a part number on a quote actually exists.',
+  tab1:'① Pick a motor', tab1s:'Not sure which one', tab2:'② Cables', tab2s:'I have a motor',
+  tab3:'③ Check a part no.', tab3s:'Spot fake part numbers',
+  selH:'Pick a motor for me', selLead:'Tell me how much torque the load needs and how fast it must turn. Motors, amplifiers and full cable sets are ranked below, smallest first.',
+  knowWhat:'Which number do you know?', modeTorque:'I know the torque', modePower:'I know the power', modeLoad:'I only know the load',
+  torque:'Load torque', torqueHint:'Torque required at the motor shaft. If you only know the power, tap “I know the power” above.',
+  power:'Load power', powerHint:'Converted to torque with 9550 × kW ÷ rpm.', powerPh:'e.g. 0.75',
+  drive:'Drive type', driveScrew:'Ball screw', drivePulley:'Pulley', drivePulleyS:'Rack & pinion: use pinion diameter',
+  mass:'Load mass', massHint:'Mass being moved, including table and fixture — estimate on the high side.',
+  leadScrew:'Screw lead', leadScrewHint:'Distance the load travels per screw revolution.',
+  leadPulley:'Pulley diameter', leadPulleyHint:'Pulley or pinion pitch diameter.',
+  vspeed:'Travel speed', vspeedHint:'Top speed the load must reach.',
+  direction:'Direction', dirV:'Vertical', dirH:'Horizontal',
+  eff:'Efficiency', effHint:'Typically 0.9 for a ball screw, 0.95 for a belt. Defaults are fine.',
+  mu:'Friction coefficient', muHint:'Horizontal friction; linear guides are roughly 0.05–0.15. 0.1 is a safe default.',
+  margin:'Torque margin', marginHint:'Enter 1.2 to size with 20% extra torque. Leave at 1 if unsure.',
+  marginLoadHint:'The load estimate is for constant speed and excludes acceleration, so a margin of at least 1.5 is recommended.',
+  times:'×', optional:'Optional',
+  speed:'Required speed', speedHint:'Top motor speed required.',
+  voltage:'Supply voltage', voltageHint:'Check the site supply: 200V class for 200V supply; choose 400V class for three-phase 380V.',
+  any:'Any', all:'All', v400:'400V class', v400s:'For 3-phase 380V',
+  brake:'With brake', brakeHint:'Tick if the shaft must be held when power is off — always for vertical axes.',
+  brakeHint2:'Tick if the motor has an electromagnetic brake; the brake cable is included.',
+  distance:'Cable length', distanceHint:'Amplifier-to-motor cable run, estimate high. Fill it in to get the full cable set; leave blank to pick motors only.',
+  distanceHint2:'Amplifier-to-motor cable run, estimate high. Encoder cables max out at 50 m.',
+  metre:'m', adv:'Advanced (leave alone if unsure)',
+  inertia:'Load inertia', inertiaHint:'Load inertia reflected to the motor shaft. Leave blank if unknown — selection still works, only the inertia-ratio check is skipped.',
+  seriesOnly:'Limit to one series', seriesHint:'“Any” is right for most cases.', series:'Series',
+  selBtn:'Pick for me', cableBtn:'Get cables', modelBtn:'Check this part number',
+  cableH:'I have a motor — get the cables', cableLead:'Pick the motor and enter the cable run; encoder, power and brake cables plus connector kits are listed in one go.',
+  motorModel:'Motor model', motorHint:'Search by model or power, then tap your motor — no scrolling through all 78.',
+  searchPh:'e.g. KR73, 750, SR1524',
+  leadDir:'Lead direction (HG-MR / HG-KR only)', leadHint:'Which side the motor leads exit — pick whichever suits the installation.',
+  leadA1:'Load-side exit', leadA2:'Opposite-side exit',
+  flexQ:'Do the cables move?', flexH:'They move', flexHs:'In a cable carrier / moving with the axis — type H, high flex life',
+  flexL:'Fixed', flexLs:'Fixed wiring — type L, standard',
+  modelH:'Does this part number exist?', modelLead:'Paste a cable part number from a quote or BOM, one at a time. Do not order numbers that cannot be confirmed — they may be made up.',
+  cableModel:'Cable part number', cableModelHint:'e.g. MR-J3ENSCBL50M-H. Case does not matter.', tryIt:'Try',
+  footer:'Independent open-source tool, not affiliated with Mitsubishi Electric. Data checked against the HG-series manual; sources and scope are in docs/data-sources.md in the repository. Confirm against the current official manual before ordering. Absolute-position battery MR-BAT6V1BJ (amplifier CN4), optional battery relay cable MR-BT6VCBL03M.<br>Source and issues: <a href="https://github.com/runsenchen06-dotcom/servo-cable-check">github.com/runsenchen06-dotcom/servo-cable-check</a>',
+  exSel:'Example result below (2 N·m, 3000 rpm, 200V, with brake, 8 m cable). Change the numbers and tap “Pick for me”.',
+  exCable:'Example result below (HG-KR73, 48 m cable). Change the motor and length, then tap “Get cables”.',
+  exModel:'Example result below. Enter the part number you want to check, then tap “Check this part number”.',
+  changed:'You changed a number — tap “{btn}” to recalculate.',
+  ampNote:'Note: MR-J4-□B is the SSCNET fibre-optic network type and needs a Mitsubishi motion controller. For pulse/analogue control, order the same-size A type (MR-J4-□A). Check your controller before ordering.',
+  copyBtn:'Copy order list', copied:'Copied ✓', copyFail:'Copy failed — long-press the result to copy manually',
+  orderList:'Order list', oMotor:'Motor', oAmp:'Amplifier', oNote:'Note',
+  picked:'Selected: {m} ({w}W / {v})', count:'{n} motors — tap one to select it:', group:'{s} · {n} motors',
+  rowSpec:'{w}W · {r} rpm · {v}', empty:'No match. Try another keyword or clear the filters.', clear:'Clear filters',
+  thUse:'Item', thModel:'Part number', thNote:'Notes',
+  powerConv:'Load torque = 9550 × {p}kW ÷ {s}rpm = <b>{t} N·m</b>. Sizing on that torque.',
+  loadCalc:'Estimated from your load: {force}; torque T = {t} N·m; load inertia J = {j} kg·m²; motor speed = {rpm} rpm. Sizing on these, inertia ratio included.',
+  forceV:'lifting {m} kg vertically, force F = {m} × 9.8 = {f} N',
+  forceH:'pushing {m} kg horizontally, friction force F = {mu} × {m} × 9.8 = {f} N',
+  loadWarn:'This is a constant-speed estimate: acceleration torque and the screw/pulley’s own inertia are not included, so use a margin of at least 1.5 (defaulted to 1.5, editable). Fast accel/decel or frequent starts need more.',
+  errMissing:'A number is missing',
+  errTorqueSpeed:'Torque and speed must be positive numbers. Check them and tap “Pick for me” again.',
+  errPowerSpeed:'Power and speed must be positive numbers. Check them and tap “Pick for me” again.',
+  errLoad:'Load mass, {lead} and travel speed must be positive, and efficiency between 0 and 1. Check them and tap “Pick for me” again.',
+  noFit:'No motor is big enough',
+  noFitSpeed:'Motors with enough torque top out at {max} rpm rated, below your {speed} rpm (rated speed is the continuous limit; max speed is short-term only). Options: lower the speed requirement, or add a gearbox so the motor turns slower with more torque.',
+  noFitTorque:'Torque × margin = {t} N·m exceeds the largest rated torque in scope. Options: add a gearbox, or split the load across two motors.',
+  fitSummary:'{n} motors fit. The {k} smallest are below, cheapest first:',
+  recommended:'Recommended',
+  specs:'{w}W · rated torque {t} N·m · rated speed {r} rpm · {v} class{brake}',
+  withBrake:' · with brake',
+  specsCable:'{w}W · rated torque {t} N·m · rated speed {r} rpm · {v} class, recommended amplifier {amp}',
+  barLabel:'Using <b>{pct}%</b> of rated torque{hot}',
+  barHot:' (very full — make sure the load is not underestimated)',
+  inertiaOver:'⚠ Inertia ratio {ratio}× exceeds the manual’s recommended {max}×; tuning will be difficult. Options: go one motor size up, or add a gearbox.',
+  inertiaOk:'Inertia ratio {ratio}×, manual recommends ≤ {max}× ✓ OK',
+  cableFail:'Cables cannot be specified', cableOk:'✓ Cable selection works — order the set below', cableFail2:'Cannot specify cables',
+  selNote:'Note: sized on rated torque and rated speed. Peak torque, duty cycle and regenerative energy still need checking against the real motion profile.',
+  vExists:'Exists', vNotExists:'Does not exist', vUnknown:'Cannot confirm',
+  vExistsDetail:'{m} is a manual-listed length option and can be ordered.',
+  vExistsExact:'{m} is a manual-listed wiring option and can be ordered.',
+  vNotDetail:'{m} does not exist: this family only comes in {lens} m. If a quote shows this number, it is most likely made up or a typo.',
+  vUnknownDetail:'{m} is not in this tool’s database. Treat it as possibly made up and confirm against the manual before ordering.',
+  ekcblWarn:'⚠ This is the 4-wire type: set the amplifier parameter for a 4-wire encoder ([Pr. PC04]), otherwise it alarms AL.16.',
+  cDistErr:'Cable length must be a positive number',
+  cNoBrake:'✗ {m} has no brake version in the manual (JR 1500 rpm from 22 kW and 1000 rpm from 15 kW up).',
+  cOver50:'✗ {d} m exceeds the 50 m encoder-cable limit; no such finished cable exists (55M/65M/70M part numbers are not real).',
+  cOver50Fix:'Options: move the amplifier closer, or put it in a remote cabinet and run SSCNET fibre from the main cabinet (50 m max per segment, segments can be chained).',
+  cEnc:'Encoder cable: MR-ENECBL{n}M-H-MTH (IP67; this motor does not use MR-J3ENSCBL)',
+  cEncStd:'Encoder cable: MR-J3ENSCBL{n}M-{flex} (IP67)',
+  cEncNoLen:'✗ MR-J3ENSCBL-{flex} has no length covering {d} m (only {lens} m). Standard type stops at 30 m; 40/50 m need type -H.',
+  cShort:'Motor-side short cable: MR-J3JSCBL03M-{lead}-L (0.3 m, required for MR/KR)',
+  cPower:'Power cable: MR-PWS1CBL{n}M-{lead}-{flex}',
+  cBrake:'Brake cable: MR-BKS1CBL{n}M-{lead}-{flex} (brake supply DC 24 V)',
+  cLongWarn:'⚠ Finished power/brake cables only come in 2/5/10 m. At {d} m they must be self-fabricated (relay short cables MR-PWS2CBL03M-{lead}-L / MR-BKS2CBL03M-{lead}-L plus your own wire); longer finished part numbers do not exist. Watch voltage drop on long runs.',
+  cAccEcnm:'Accessory: MR-ECNM connector kit for self-fabricating the encoder cable (EKCBL type)',
+  cPowerTerm:'Power cable: self-fabricated to the motor terminal box (no connector kit listed in the manual; size wire by rated current and check voltage drop)',
+  cFan:'Cooling-fan power connector kit: MR-PWCNF',
+  cPowerKit:'Power cable: self-fabricated + connector kit {kit}',
+  cBrakeKit:'Brake cable: self-fabricated + connector kit {kit} (brake supply DC 24 V)',
+  cAccEnecns:'Accessory: MR-ENECNS connector kit for self-fabricating the encoder cable',
+  cAccJ3scns:'Accessory: MR-J3SCNS / MR-ENCNS2 connector kit for self-fabricating the encoder cable',
+  cCable:'Cable'
+}};
+let lang = 'zh';
+try {
+  const q = new URLSearchParams(location.search).get('lang');
+  lang = (q === 'en' || q === 'zh') ? q : (localStorage.getItem('servo-lang') || 'zh');
+} catch (e) { lang = 'zh'; }
+if (lang !== 'en') lang = 'zh';
+const t = (k, vars) => {
+  let s = (STR[lang] && STR[lang][k]) || STR.zh[k] || k;
+  if (vars) Object.keys(vars).forEach(k2 => s = s.split('{' + k2 + '}').join(vars[k2]));
+  return s;
+};
 
 // [型号,系列,放大器,电压,功率W,额定转矩,额定转速,带抱闸惯量x1e-4,推荐惯量比,编码器,动力接头,抱闸接头,有抱闸版,标准惯量x1e-4]
 const MOTORS = [["HG-MR053","HG-MR","MR-J4-10B","200V",50,0.16,3000,0.0224,35,"j3ens",null,null,1,0.0162],["HG-KR053","HG-KR","MR-J4-10B","200V",50,0.16,3000,0.0472,17,"j3ens",null,null,1,0.045],["HG-MR13","HG-MR","MR-J4-10B","200V",100,0.32,3000,0.0362,32,"j3ens",null,null,1,0.03],["HG-KR13","HG-KR","MR-J4-10B","200V",100,0.32,3000,0.0837,17,"j3ens",null,null,1,0.0777],["HG-MR23","HG-MR","MR-J4-20B","200V",200,0.64,3000,0.109,32,"j3ens",null,null,1,0.0865],["HG-KR23","HG-KR","MR-J4-20B","200V",200,0.64,3000,0.243,26,"j3ens",null,null,1,0.221],["HG-MR43","HG-MR","MR-J4-40B","200V",400,1.3,3000,0.164,32,"j3ens",null,null,1,0.142],["HG-KR43","HG-KR","MR-J4-40B","200V",400,1.3,3000,0.393,25,"j3ens",null,null,1,0.371],["HG-MR73","HG-MR","MR-J4-70B","200V",750,2.4,3000,0.694,32,"j3ens",null,null,1,0.586],["HG-KR73","HG-KR","MR-J4-70B","200V",750,2.4,3000,1.37,17,"j3ens",null,null,1,1.26],["HG-SR51","HG-SR","MR-J4-60B","200V",500,4.8,1000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR81","HG-SR","MR-J4-100B","200V",850,8.1,1000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR121","HG-SR","MR-J4-200B","200V",1200,11.5,1000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR201","HG-SR","MR-J4-200B","200V",2000,19.1,1000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR301","HG-SR","MR-J4-350B","200V",3000,28.6,1000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR421","HG-SR","MR-J4-500B","200V",4200,40.1,1000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-SR52","HG-SR","MR-J4-60B","200V",500,2.4,2000,9.48,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,7.26],["HG-SR102","HG-SR","MR-J4-100B","200V",1000,4.8,2000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR152","HG-SR","MR-J4-200B","200V",1500,7.2,2000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR202","HG-SR","MR-J4-200B","200V",2000,9.5,2000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR352","HG-SR","MR-J4-350B","200V",3500,16.7,2000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR502","HG-SR","MR-J4-500B","200V",5000,23.9,2000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR702","HG-SR","MR-J4-700B","200V",7000,33.4,2000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-SR524","HG-SR","MR-J4-60B4","400V",500,2.4,2000,9.48,15,"j3ens","MR-PWCNS4","MR-BKCNS1",1,7.26],["HG-SR1024","HG-SR","MR-J4-100B4","400V",1000,4.8,2000,13.8,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,11.6],["HG-SR1524","HG-SR","MR-J4-200B4","400V",1500,7.2,2000,18.2,17,"j3ens","MR-PWCNS4","MR-BKCNS1",1,16.0],["HG-SR2024","HG-SR","MR-J4-200B4","400V",2000,9.5,2000,56.5,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,46.8],["HG-SR3524","HG-SR","MR-J4-350B4","400V",3500,16.7,2000,88.2,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,78.6],["HG-SR5024","HG-SR","MR-J4-500B4","400V",5000,23.9,2000,109,15,"j3ens","MR-PWCNS5","MR-BKCNS1",1,99.7],["HG-SR7024","HG-SR","MR-J4-700B4","400V",7000,33.4,2000,161,15,"j3ens","MR-PWCNS3","MR-BKCNS1",1,151],["HG-JR53","HG-JR","MR-J4-60B","200V",500,1.6,3000,2.02,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,1.52],["HG-JR534","HG-JR","MR-J4-60B4","400V",500,1.6,3000,2.02,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,1.52],["HG-JR73","HG-JR","MR-J4-70B","200V",750,2.4,3000,2.59,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.09],["HG-JR734","HG-JR","MR-J4-70B4","400V",750,2.4,3000,2.59,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.09],["HG-JR103","HG-JR","MR-J4-100B","200V",1000,3.2,3000,3.15,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.65],["HG-JR1034","HG-JR","MR-J4-100B4","400V",1000,3.2,3000,3.15,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,2.65],["HG-JR153","HG-JR","MR-J4-200B","200V",1500,4.8,3000,4.29,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,3.79],["HG-JR1534","HG-JR","MR-J4-200B4","400V",1500,4.8,3000,4.29,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,3.79],["HG-JR203","HG-JR","MR-J4-200B","200V",2000,6.4,3000,5.42,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,4.92],["HG-JR2034","HG-JR","MR-J4-200B4","400V",2000,6.4,3000,5.42,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,4.92],["HG-JR353","HG-JR","MR-J4-350B","200V",3300,10.5,3000,15.4,10,"j3ens","MR-PWCNS5","MR-BKCNS1",1,13.2],["HG-JR3534","HG-JR","MR-J4-350B4","400V",3300,10.5,3000,15.4,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,13.2],["HG-JR503","HG-JR","MR-J4-500B","200V",5000,15.9,3000,21.2,10,"j3ens","MR-PWCNS5","MR-BKCNS1",1,19.0],["HG-JR5034","HG-JR","MR-J4-500B4","400V",5000,15.9,3000,21.2,10,"j3ens","MR-PWCNS4","MR-BKCNS1",1,19.0],["HG-JR703","HG-JR","MR-J4-700B","200V",7000,22.3,3000,52.9,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,43.3],["HG-JR7034","HG-JR","MR-J4-700B4","400V",7000,22.3,3000,52.9,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,43.3],["HG-JR903","HG-JR","MR-J4-11KB","200V",9000,28.6,3000,65.4,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,55.8],["HG-JR9034","HG-JR","MR-J4-11KB4","400V",9000,28.6,3000,65.4,10,"j3ens","MR-PWCNS3","MR-BKCNS1",1,55.8],["HG-JR701M","HG-JR","MR-J4-700B","200V",7000,44.6,1500,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR701M4","HG-JR","MR-J4-700B4","400V",7000,44.6,1500,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR11K1M","HG-JR","MR-J4-11KB","200V",11000,70.0,1500,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR11K1M4","HG-JR","MR-J4-11KB4","400V",11000,70.0,1500,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR15K1M","HG-JR","MR-J4-15KB","200V",15000,95.5,1500,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR15K1M4","HG-JR","MR-J4-15KB4","400V",15000,95.5,1500,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR22K1M","HG-JR","MR-J4-22KB","200V",22000,140,1500,489,10,"enecbl","terminal-box",null,0,489],["HG-JR22K1M4","HG-JR","MR-J4-22KB4","400V",22000,140,1500,489,10,"enecbl","terminal-box",null,0,489],["HG-JR30K1M","HG-JR","MR-J4-DU30KB","200V",30000,191,1500,627,10,"enecbl","terminal-box",null,0,627],["HG-JR30K1M4","HG-JR","MR-J4-DU30KB4","400V",30000,191,1500,627,10,"enecbl","terminal-box",null,0,627],["HG-JR37K1M","HG-JR","MR-J4-DU37KB","200V",37000,236,1500,764,10,"enecbl","terminal-box",null,0,764],["HG-JR37K1M4","HG-JR","MR-J4-DU37KB4","400V",37000,236,1500,764,10,"enecbl","terminal-box",null,0,764],["HG-JR45K1M4","HG-JR","MR-J4-DU45KB4","400V",45000,286,1500,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR55K1M4","HG-JR","MR-J4-DU55KB4","400V",55000,350,1500,1637,10,"enecbl","terminal-box",null,0,1637],["HG-JR601","HG-JR","MR-J4-700B","200V",6000,57.3,1000,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR6014","HG-JR","MR-J4-700B4","400V",6000,57.3,1000,196,10,"enecbl","MR-PWCNS3","MR-BKCN",1,176],["HG-JR801","HG-JR","MR-J4-11KB","200V",8000,76.4,1000,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR8014","HG-JR","MR-J4-11KB4","400V",8000,76.4,1000,240,10,"enecbl","MR-PWCNS3","MR-BKCN",1,220],["HG-JR12K1","HG-JR","MR-J4-11KB","200V",12000,115,1000,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR12K14","HG-JR","MR-J4-11KB4","400V",12000,115,1000,336,10,"enecbl","MR-PWCNS3","MR-BKCN",1,315],["HG-JR15K1","HG-JR","MR-J4-15KB","200V",15000,143,1000,489,10,"enecbl","terminal-box",null,0,489],["HG-JR15K14","HG-JR","MR-J4-15KB4","400V",15000,143,1000,489,10,"enecbl","terminal-box",null,0,489],["HG-JR20K1","HG-JR","MR-J4-22KB","200V",20000,191,1000,627,10,"enecbl","terminal-box",null,0,627],["HG-JR20K14","HG-JR","MR-J4-22KB4","400V",20000,191,1000,627,10,"enecbl","terminal-box",null,0,627],["HG-JR25K1","HG-JR","MR-J4-22KB","200V",25000,239,1000,764,10,"enecbl","terminal-box",null,0,764],["HG-JR25K14","HG-JR","MR-J4-22KB4","400V",25000,239,1000,764,10,"enecbl","terminal-box",null,0,764],["HG-JR30K1","HG-JR","MR-J4-DU30KB","200V",30000,286,1000,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR30K14","HG-JR","MR-J4-DU30KB4","400V",30000,286,1000,1377,10,"enecbl","terminal-box",null,0,1377],["HG-JR37K1","HG-JR","MR-J4-DU37KB","200V",37000,353,1000,1637,10,"enecbl","terminal-box",null,0,1637],["HG-JR37K14","HG-JR","MR-J4-DU37KB4","400V",37000,353,1000,1637,10,"enecbl","terminal-box",null,0,1637]];
@@ -346,48 +622,48 @@ let selectedMotor = 'HG-KR73';
 
 function cableLines(m, d, lead, flex, brake) {
   const lines = []; let ok = true;
-  if (!(d > 0)) return {ok:false, lines:[['err','距离要填正数']]};
-  if (brake && !m[12]) return {ok:false, lines:[['err',`✗ ${m[0]} 手册里没有带抱闸版本（JR 1500r/min 22kW起、1000r/min 15kW起）。`]]};
+  if (!(d > 0)) return {ok:false, lines:[['err', t('cDistErr')]]};
+  if (brake && !m[12]) return {ok:false, lines:[['err', t('cNoBrake', {m:m[0]})]]};
   if (d > 50) return {ok:false, lines:[
-    ['err',`✗ ${d} 米超过编码器线 50 米上限，没有这种成品线（55M/65M/70M 型号不存在）。`],
-    ['','办法：放大器挪近，或放大器进远程小柜、主柜到小柜走 SSCNET 光纤（单段也最长 50 米，可级联）。']]};
+    ['err', t('cOver50', {d})],
+    ['', t('cOver50Fix')]]};
   if (m[9] === 'enecbl') {
-    lines.push(`编码器线：MR-ENECBL${pick(ENECBL,d)}M-H-MTH（IP67，此电机不用 MR-J3ENSCBL）`);
+    lines.push(t('cEnc', {n:pick(ENECBL,d)}));
   } else {
     const enc = pick(J3ENS[flex], d);
     if (!enc) return {ok:false, lines:[['err',
-      `✗ MR-J3ENSCBL-${flex} 没有能覆盖 ${d} 米的长度（只有 ${J3ENS[flex].join('/')} 米），标准型最长 30 米，40/50 米要用 -H。`]]};
-    lines.push(`编码器线：MR-J3ENSCBL${enc}M-${flex}（IP67）`);
+      t('cEncNoLen', {flex, d, lens:J3ENS[flex].join('/')})]]};
+    lines.push(t('cEncStd', {n:enc, flex}));
     if (m[1] === 'HG-MR' || m[1] === 'HG-KR')
-      lines.push(`电机侧短线：MR-J3JSCBL03M-${lead}-L（0.3 米，MR/KR 必须配）`);
+      lines.push(t('cShort', {lead}));
   }
   if (m[1] === 'HG-MR' || m[1] === 'HG-KR') {
     const p = pick(PWS1, d);
     if (p) {
-      lines.push(`动力线：MR-PWS1CBL${p}M-${lead}-${flex}`);
-      if (brake) lines.push(`抱闸线：MR-BKS1CBL${p}M-${lead}-${flex}（抱闸电源 DC24V）`);
+      lines.push(t('cPower', {n:p, lead, flex}));
+      if (brake) lines.push(t('cBrake', {n:p, lead, flex}));
     } else {
-      lines.push(`⚠ 动力/抱闸成品线只有 2/5/10 米，${d} 米须自制（中继短线 MR-PWS2CBL03M-${lead}-L / MR-BKS2CBL03M-${lead}-L + 自备线），不存在更长的成品型号；长距离注意压降。`);
+      lines.push(t('cLongWarn', {d, lead}));
     }
-    lines.push('附件：自制编码器线用接头组件 MR-ECNM（EKCBL 型）');
+    lines.push(t('cAccEcnm'));
   } else {
     if (m[10] === 'terminal-box') {
-      lines.push('动力线：自制，接电机端子箱（手册未列动力接头组件，按额定电流选线规、算压降）');
-      lines.push('冷却风扇电源接头组件：MR-PWCNF');
+      lines.push(t('cPowerTerm'));
+      lines.push(t('cFan'));
     } else {
-      lines.push(`动力线：自制 + 接头组件 ${m[10]}`);
+      lines.push(t('cPowerKit', {kit:m[10]}));
     }
-    if (brake) lines.push(`抱闸线：自制 + 接头组件 ${m[11]}（抱闸电源 DC24V）`);
-    lines.push(m[9] === 'enecbl'
-      ? '附件：自制编码器线用接头组件 MR-ENECNS'
-      : '附件：自制编码器线用接头组件 MR-J3SCNS / MR-ENCNS2');
+    if (brake) lines.push(t('cBrakeKit', {kit:m[11]}));
+    lines.push(t(m[9] === 'enecbl' ? 'cAccEnecns' : 'cAccJ3scns'));
   }
-  return {ok, lines: lines.map(t => [t.startsWith('⚠') ? 'warn' : '', t])};
+  return {ok, lines: lines.map(s => [s.startsWith('⚠') ? 'warn' : '', s])};
 }
 
 /* ---------- 界面状态 ---------- */
 let torqueMode = 'torque', sVoltage = '200V', leadVal = 'A1', flexVal = 'H';
+let driveVal = 'screw', dirVal = 'vertical';
 let pickerSeries = '', pickerVoltage = '';
+let copyPayloads = [];
 
 function segWire(id, fn) {
   $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -399,6 +675,21 @@ segWire('s_mode', v => {
   torqueMode = v;
   $('f_torque').hidden = v !== 'torque';
   $('f_power').hidden = v !== 'power';
+  $('f_load').hidden = v !== 'load';
+  $('f_speed').hidden = v === 'load';
+  if (v === 'load') syncMargin(parseFloat($('s_margin_load').value) || 1.5);
+});
+segWire('s_drive', v => {
+  driveVal = v;
+  $('leadLabel').textContent = t(v === 'screw' ? 'leadScrew' : 'leadPulley');
+  $('leadHint').textContent = t(v === 'screw' ? 'leadScrewHint' : 'leadPulleyHint');
+  const eff = $('s_eff');
+  if (v === 'screw' && eff.value === '0.95') eff.value = '0.9';
+  if (v === 'pulley' && eff.value === '0.9') eff.value = '0.95';
+});
+segWire('s_dir', v => {
+  dirVal = v;
+  $('f_friction').hidden = v !== 'horizontal';
 });
 segWire('s_voltage', v => sVoltage = v);
 segWire('m_series', v => { pickerSeries = v; renderPicker(); });
@@ -406,52 +697,67 @@ segWire('m_voltage', v => { pickerVoltage = v; renderPicker(); });
 segWire('lead', v => leadVal = v);
 segWire('flex', v => flexVal = v);
 
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
-  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t));
-  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== t.dataset.tab);
+function syncMargin(v) { $('s_margin').value = v; $('s_margin_load').value = v; }
+$('s_margin').addEventListener('input', e => $('s_margin_load').value = e.target.value);
+$('s_margin_load').addEventListener('input', e => $('s_margin').value = e.target.value);
+
+document.querySelectorAll('.tab').forEach(tb => tb.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === tb));
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== tb.dataset.tab);
 }));
 
-/* 改了数，示例提示换成提醒点按钮 */
-[['panel-select','s_example','帮我选'], ['panel-cable','c_example','配线缆'],
- ['panel-model','m_example','查这个型号']].forEach(([panel, note, btn]) => {
+/* 示例提示状态 */
+const exState = {s_example:{key:'exSel', btn:'selBtn', example:true, changed:false},
+                 c_example:{key:'exCable', btn:'cableBtn', example:true, changed:false},
+                 m_example:{key:'exModel', btn:'modelBtn', example:true, changed:false}};
+function renderExample(id) {
+  const st = exState[id], n = $(id);
+  n.hidden = !st.example;
+  if (st.example) n.textContent = st.changed ? t('changed', {btn:t(st.btn)}) : t(st.key);
+}
+[['panel-select','s_example'], ['panel-cable','c_example'],
+ ['panel-model','m_example']].forEach(([panel, note]) => {
   $(panel).addEventListener('input', e => {
     if (e.target.id === 'm_search') return;
-    const n = $(note);
-    if (!n.hidden) n.textContent = `你改了数，点「${btn}」重新算。`;
+    if (exState[note].example) { exState[note].changed = true; renderExample(note); }
   });
 });
-function hideExample(id, isExample) { if (!isExample) $(id).hidden = true; }
+function hideExample(id, isExample) {
+  if (!isExample) exState[id].example = false;
+  renderExample(id);
+}
 
 /* ---------- 线缆清单渲染：用途 | 型号 | 说明 ---------- */
-function parseCable(t) {
-  const i = t.indexOf('：');
-  const use = i >= 0 ? t.slice(0, i) : '线缆';
-  const rest = i >= 0 ? t.slice(i + 1) : t;
+function parseCable(s) {
+  const sep = lang === 'zh' ? '：' : ':';
+  const i = s.indexOf(sep);
+  const use = i >= 0 ? s.slice(0, i) : t('cCable');
+  const rest = (i >= 0 ? s.slice(i + sep.length) : s).trim();
   const hit = rest.match(/MR-[A-Z0-9]+(?:-[A-Z0-9]+)*/);
   if (!hit) {
-    const j = rest.indexOf('，');
-    return j > 0 ? [use, rest.slice(0, j), rest.slice(j + 1).replace(/[（）]/g, '')]
+    const j = lang === 'zh' ? rest.indexOf('，') : rest.indexOf(',');
+    return j > 0 ? [use, rest.slice(0, j), rest.slice(j + 1).replace(/[（）()]/g, '').trim()]
                  : [use, rest, ''];
   }
   const model = hit[0];
   let note = (rest.slice(0, hit.index) + ' ' + rest.slice(hit.index + model.length))
-    .replace(/[（）]/g, ' ').replace(/\s*\+\s*/g, '，').replace(/\s+/g, ' ')
-    .replace(/^[，。、\s]+|[，。、\s]+$/g, '');
+    .replace(/[（）()]/g, ' ').replace(/\s*\+\s*/g, lang === 'zh' ? '，' : ', ')
+    .replace(/\s+/g, ' ').replace(/^[，。、,\s]+|[，。、,\s]+$/g, '');
   return [use, model, note];
 }
 
 function cableBlock(lines) {
   const rows = [], boxes = [];
-  lines.forEach(([cls, t]) => {
-    if (cls === 'warn') boxes.push(`<div class="warnbox">${esc(t)}</div>`);
-    else if (cls === 'err') boxes.push(`<div class="errbox">${esc(t)}</div>`);
+  lines.forEach(([cls, s]) => {
+    if (cls === 'warn') boxes.push(`<div class="warnbox">${esc(s)}</div>`);
+    else if (cls === 'err') boxes.push(`<div class="errbox">${esc(s)}</div>`);
     else {
-      const [use, model, note] = parseCable(t);
+      const [use, model, note] = parseCable(s);
       rows.push(`<tr><td class="use">${esc(use)}</td><td class="mdl">${esc(model)}</td><td class="nt">${esc(note || '—')}</td></tr>`);
     }
   });
   const table = rows.length
-    ? `<table class="cables"><tr><th>用途</th><th>型号</th><th>说明</th></tr>${rows.join('')}</table>` : '';
+    ? `<table class="cables"><tr><th>${esc(t('thUse'))}</th><th>${esc(t('thModel'))}</th><th>${esc(t('thNote'))}</th></tr>${rows.join('')}</table>` : '';
   return table + boxes.join('');
 }
 
@@ -459,27 +765,93 @@ function errBox(title, detail) {
   return `<div class="errbox"><span class="big">${esc(title)}</span>${detail ? '<br>' + esc(detail) : ''}</div>`;
 }
 
+/* ---------- 复制订货清单 ---------- */
+function orderText(m, brake, lines) {
+  const out = [t('orderList'),
+    `${t('oMotor')}${lang === 'zh' ? '：' : ': '}${m[0] + (brake && m[12] ? 'B' : '')} ×1`,
+    `${t('oAmp')}${lang === 'zh' ? '：' : ': '}${m[2]} ×1`];
+  (lines || []).forEach(([cls, s]) => {
+    if (cls === 'warn') out.push(`${t('oNote')}${lang === 'zh' ? '：' : ': '}${s.replace(/^⚠\s*/, '')}`);
+    else if (cls !== 'err') {
+      const [use, model, note] = parseCable(s);
+      out.push(`${use}${lang === 'zh' ? '：' : ': '}${model}${note ? (lang === 'zh' ? `（${note}）` : ` (${note})`) : ''} ×1`);
+    }
+  });
+  out.push(`${t('oNote')}${lang === 'zh' ? '：' : ': '}${t('ampNote').replace(/^(提醒|Note)[：:]\s*/, '')}`);
+  return out.join('\n');
+}
+function copyButton(payload) {
+  copyPayloads.push(payload);
+  return `<button type="button" class="copybtn" data-copy="${copyPayloads.length - 1}" onclick="copyList(this)">${esc(t('copyBtn'))}</button>`;
+}
+async function copyList(btn) {
+  const text = copyPayloads[parseInt(btn.dataset.copy)];
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = false; }
+  if (!ok) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+  }
+  const old = btn.textContent;
+  btn.textContent = ok ? t('copied') : t('copyFail');
+  btn.classList.toggle('done', ok);
+  setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 2000);
+}
+
 /* ---------- ① 选型 ---------- */
 function selectMotor(isExample) {
   hideExample('s_example', isExample);
-  const speed = parseFloat($('s_speed').value);
+  let speed = parseFloat($('s_speed').value);
   const power = torqueMode === 'power' ? parseFloat($('s_power').value) : NaN;
   let torque = torqueMode === 'torque' ? parseFloat($('s_torque').value) : NaN;
-  const inertia = parseFloat($('s_inertia').value);
+  let inertia = parseFloat($('s_inertia').value);
   const voltage = sVoltage;
   const series = $('s_series').value;
   const dist = parseFloat($('s_distance').value);
   const margin = parseFloat($('s_margin').value) || 1;
   const brake = $('s_brake').checked;
   let html = '';
+  if (torqueMode === 'load') {
+    const mass = parseFloat($('s_mass').value);
+    const leadMm = parseFloat($('s_lead').value);
+    const vspeed = parseFloat($('s_vspeed').value);
+    const eff = parseFloat($('s_eff').value);
+    const mu = parseFloat($('s_mu').value);
+    if (!(mass > 0) || !(leadMm > 0) || !(vspeed > 0) || !(eff > 0 && eff <= 1) ||
+        (dirVal === 'horizontal' && !(mu >= 0))) {
+      $('s_out').innerHTML = errBox(t('errMissing'),
+        t('errLoad', {lead:t(driveVal === 'screw' ? 'leadScrew' : 'leadPulley')}));
+      return;
+    }
+    const F = dirVal === 'vertical' ? mass * 9.8 : mu * mass * 9.8;
+    const leadM = leadMm / 1000;
+    if (driveVal === 'screw') {
+      torque = F * leadM / (2 * Math.PI * eff);
+      inertia = mass * Math.pow(leadM / (2 * Math.PI), 2);
+      speed = vspeed / leadMm * 60;
+    } else {
+      const r = leadM / 2;
+      torque = F * r / eff;
+      inertia = mass * r * r;
+      speed = vspeed / (Math.PI * leadMm) * 60;
+    }
+    const force = dirVal === 'vertical'
+      ? t('forceV', {m:mass, f:F.toFixed(0)})
+      : t('forceH', {m:mass, mu, f:F.toFixed(0)});
+    html += `<div class="info">${esc(t('loadCalc', {force, t:torque.toFixed(2),
+      j:inertia.toExponential(2), rpm:Math.round(speed)}))}</div>`;
+    html += `<div class="warnbox">${esc(t('loadWarn'))}</div>`;
+  }
   if (power > 0 && speed > 0) {
     torque = 9550 * power / speed;
-    html += `<div class="info">负载转矩 = 9550×${power}kW ÷ ${speed}r/min = <b>${torque.toFixed(2)} N·m</b>，按这个转矩选。</div>`;
+    html += `<div class="info">${t('powerConv', {p:power, s:speed, t:torque.toFixed(2)})}</div>`;
   }
   if (!(torque > 0) || !(speed > 0)) {
-    $('s_out').innerHTML = html + errBox('还差个数',
-      torqueMode === 'power' ? '功率和转速要填正数，检查一下再点「帮我选」。'
-                             : '转矩和转速要填正数，检查一下再点「帮我选」。');
+    $('s_out').innerHTML = html + errBox(t('errMissing'),
+      t(torqueMode === 'power' ? 'errPowerSpeed' : 'errTorqueSpeed'));
     return;
   }
   const pool = MOTORS.filter(m =>
@@ -489,39 +861,45 @@ function selectMotor(isExample) {
                   .sort((a,b) => a[4]-b[4] || a[5]-b[5]);
   if (!fit.length) {
     const tq = pool.filter(m => m[5] >= torque * margin);
-    $('s_out').innerHTML = html + errBox('没有够用的电机', tq.length
-      ? `转矩够的电机，额定转速最高只有 ${Math.max(...tq.map(m=>m[6]))} r/min，低于你要的 ${speed} r/min（额定转速是连续上限，最高转速只能短时）。怎么办：降低转速要求，或加减速机让电机转慢点、劲变大。`
-      : `转矩×裕量 ${(torque*margin).toFixed(2)} N·m 超出范围内最大额定转矩。怎么办：加减速机，或两台电机并轴分担。`);
+    $('s_out').innerHTML = html + errBox(t('noFit'), tq.length
+      ? t('noFitSpeed', {max:Math.max(...tq.map(m=>m[6])), speed:Math.round(speed)})
+      : t('noFitTorque', {t:(torque*margin).toFixed(2)}));
     return;
   }
-  html += `<div class="summary">共 ${fit.length} 台够用，下面是最小的 ${Math.min(5,fit.length)} 台，越靠前越省：</div>`;
+  html += `<div class="summary">${esc(t('fitSummary', {n:fit.length, k:Math.min(5,fit.length)}))}</div>`;
   fit.slice(0,5).forEach((m, idx) => {
     const pct = 100 * torque / m[5];
     const barCls = pct > 100 ? 'over' : pct > 90 ? 'hot' : '';
     html += `<div class="card${idx === 0 ? ' first' : ''}">`;
-    if (idx === 0) html += '<span class="badge">推荐</span>';
+    if (idx === 0) html += `<span class="badge">${esc(t('recommended'))}</span>`;
     html += `<div class="model">${esc(m[0] + (brake ? 'B' : ''))} + ${esc(m[2])}</div>`;
-    html += `<div class="specs">${m[4]}W · 额定转矩 ${m[5]} N·m · 额定转速 ${m[6]} r/min · ${esc(m[3])} 级${brake ? ' · 带抱闸' : ''}</div>`;
-    html += `<div class="barwrap"><div class="barlabel">用了额定转矩的 <b>${pct.toFixed(1)}%</b>${pct > 90 && pct <= 100 ? '（很满，确认负载没估小）' : ''}</div>
+    html += `<div class="specs">${esc(t('specs', {w:m[4], t:m[5], r:m[6], v:m[3],
+      brake:brake ? t('withBrake') : ''}))}</div>`;
+    html += `<div class="barwrap"><div class="barlabel">${t('barLabel', {pct:pct.toFixed(1),
+      hot:(pct > 90 && pct <= 100) ? t('barHot') : ''})}</div>
              <div class="bar"><div class="${barCls}" style="width:${Math.min(100, pct).toFixed(1)}%"></div></div></div>`;
     if (inertia > 0) {
       const ratio = inertia / ((brake ? m[7] : m[13]) * 1e-4);
       html += ratio > m[8]
-        ? `<div class="warnbox">⚠ 惯量比 ${ratio.toFixed(2)} 倍，超过手册推荐的 ${m[8]} 倍，整定会困难。怎么办：选大一号电机，或加减速机。</div>`
-        : `<div class="inertia">惯量比 ${ratio.toFixed(2)} 倍，手册推荐不超过 ${m[8]} 倍 ✓ 合适</div>`;
+        ? `<div class="warnbox">${esc(t('inertiaOver', {ratio:ratio.toFixed(2), max:m[8]}))}</div>`
+        : `<div class="inertia">${esc(t('inertiaOk', {ratio:ratio.toFixed(2), max:m[8]}))}</div>`;
     }
+    let lines = null;
     if (dist > 0) {
       const res = cableLines(m, dist, 'A1', 'H', brake);
+      lines = res.lines;
       html += res.ok ? cableBlock(res.lines)
-        : res.lines.map(([cls, t]) => cls === 'err' ? errBox('线缆配不出来', t.replace(/^✗\s*/, '')) : `<div class="info">${esc(t)}</div>`).join('');
+        : res.lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail'), s.replace(/^✗\s*/, '')) : `<div class="info">${esc(s)}</div>`).join('');
     }
+    html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
+    html += copyButton(orderText(m, brake, lines));
     html += '</div>';
   });
-  html += '<div class="note">提醒：这里按额定转矩和额定转速选。峰值转矩、负载率、再生能量，要按实际运动曲线再核一遍。</div>';
+  html += `<div class="note">${esc(t('selNote'))}</div>`;
   $('s_out').innerHTML = html;
 }
 
-/* ---------- 电机点选列表：搜索 + 系列/电压筛选 + 分组 ---------- */
+/* ---------- 电机点选列表 ---------- */
 function renderPicker(keepScroll) {
   const list = $('m_list');
   const scrollTop = keepScroll ? list.scrollTop : 0;
@@ -531,24 +909,24 @@ function renderPicker(keepScroll) {
     (!pickerVoltage || m[3] === pickerVoltage) &&
     (!q || m[0].replace(/-/g, '').includes(q) || String(m[4]).includes(q)));
   const cur = byBase[selectedMotor];
-  $('m_picked').textContent = `已选：${cur[0]}（${cur[4]}W / ${cur[3]}）`;
-  $('m_count').textContent = `共 ${hit.length} 台，点一台选它：`;
+  $('m_picked').textContent = t('picked', {m:cur[0], w:cur[4], v:cur[3]});
+  $('m_count').textContent = t('count', {n:hit.length});
   if (!hit.length) {
-    list.innerHTML = `<div class="mempty">没找到，换个关键词或清掉筛选。
-      <button type="button" onclick="clearPicker()">清除筛选</button></div>`;
+    list.innerHTML = `<div class="mempty">${esc(t('empty'))}
+      <button type="button" onclick="clearPicker()">${esc(t('clear'))}</button></div>`;
     return;
   }
   let html = '';
   ['HG-MR', 'HG-KR', 'HG-SR', 'HG-JR'].forEach(series => {
     const group = hit.filter(m => m[1] === series);
     if (!group.length) return;
-    html += `<div class="mgroup">${series} · ${group.length} 台</div>`;
+    html += `<div class="mgroup">${esc(t('group', {s:series, n:group.length}))}</div>`;
     group.forEach(m => {
       html += `<button type="button" class="mrow" role="option" data-model="${esc(m[0])}"
         aria-pressed="${m[0] === selectedMotor}" aria-selected="${m[0] === selectedMotor}"
         onclick="pickMotor('${esc(m[0])}')">
         <span class="mm">${esc(m[0])}</span>
-        <span class="ms">${m[4]}W · ${m[6]}转 · ${esc(m[3])}</span></button>`;
+        <span class="ms">${esc(t('rowSpec', {w:m[4], r:m[6], v:m[3]}))}</span></button>`;
     });
   });
   list.innerHTML = html;
@@ -580,11 +958,13 @@ function run(isExample) {
   const brake = $('brake').checked;
   const res = cableLines(m, d, leadVal, flexVal, brake);
   let html = '<div class="card first">';
-  if (res.ok) html += '<div class="okbanner">✓ 线缆选型成立，照下面配齐就行</div>';
+  if (res.ok) html += `<div class="okbanner">${esc(t('cableOk'))}</div>`;
   html += `<div class="model">${esc(m[0] + (brake && m[12] ? 'B' : ''))} + ${esc(m[2])}</div>`;
-  html += `<div class="specs">${m[4]}W · 额定转矩 ${m[5]} N·m · 额定转速 ${m[6]} r/min · ${esc(m[3])} 级，推荐放大器 ${esc(m[2])}</div>`;
+  html += `<div class="specs">${esc(t('specsCable', {w:m[4], t:m[5], r:m[6], v:m[3], amp:m[2]}))}</div>`;
   html += res.ok ? cableBlock(res.lines)
-    : res.lines.map(([cls, t]) => cls === 'err' ? errBox('配不出来', t.replace(/^✗\s*/, '')) : `<div class="info">${esc(t)}</div>`).join('');
+    : res.lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail2'), s.replace(/^✗\s*/, '')) : `<div class="info">${esc(s)}</div>`).join('');
+  html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
+  if (res.ok) html += copyButton(orderText(m, brake, res.lines));
   html += '</div>';
   $('out').innerHTML = html;
 }
@@ -605,7 +985,7 @@ function checkModel(isExample) {
   ];
   const verdict = (cls, mark, word, detail, extra) =>
     $('m_out').innerHTML = `<div class="card"><div class="verdict ${cls}">
-      <div class="mark">${mark}</div><div class="word">${word}</div>
+      <div class="mark">${mark}</div><div class="word">${esc(word)}</div>
       <div class="detail">${esc(detail)}</div></div>${extra || ''}</div>`;
   for (const [re, lens] of rules) {
     const hit = m.match(re);
@@ -614,11 +994,11 @@ function checkModel(isExample) {
       if (valid.includes(parseInt(hit[1]))) {
         let extra = '';
         if (m.startsWith('MR-EKCBL') && [30,40,50].includes(parseInt(hit[1])))
-          extra = '<div class="warnbox">⚠ 这是 4 线式：放大器参数要设成 4 线式编码器（[Pr. PC04]），不设会报 AL.16。</div>';
-        verdict('ok', '✓', '存在', `${m} 在手册长度选项内，可以订。`, extra);
+          extra = `<div class="warnbox">${esc(t('ekcblWarn'))}</div>`;
+        verdict('ok', '✓', t('vExists'), t('vExistsDetail', {m}), extra);
       } else {
-        verdict('bad', '✗', '不存在',
-          `${m} 这个型号没有：这个系列只有 ${valid.join(' / ')} 米。报价单上写这个数，多半是编的或写错了。`);
+        verdict('bad', '✗', t('vNotExists'),
+          t('vNotDetail', {m, lens:valid.join(' / ')}));
       }
       return;
     }
@@ -629,16 +1009,40 @@ function checkModel(isExample) {
     'MR-PWCNS5','MR-BKCNS1','MR-BKCNS1A','MR-BKCNS2','MR-BKCNS2A','MR-BKCN',
     'MR-PWCNF','MR-ECNM','MR-J3SCNS','MR-J3SCNSA','MR-ENCNS2','MR-ENCNS2A',
     'MR-ENECNS','MR-BAT6V1BJ','MR-BT6VCBL03M'];
-  if (exact.includes(m)) { verdict('ok', '✓', '存在', `${m} 是手册里的接线选件，可以订。`); return; }
-  verdict('unknown', '?', '无法确认',
-    `${m} 不在本工具数据库里。先按“可能是编的型号”处理，对照手册确认了再下单。`);
+  if (exact.includes(m)) { verdict('ok', '✓', t('vExists'), t('vExistsExact', {m})); return; }
+  verdict('unknown', '?', t('vUnknown'), t('vUnknownDetail', {m}));
 }
 
-/* 首屏示例 */
-selectMotor(true);
-renderPicker();
-run(true);
-checkModel(true);
+/* ---------- 语言切换 ---------- */
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t('title');
+  document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
+  document.querySelectorAll('[data-i18n-html]').forEach(el => el.innerHTML = t(el.dataset.i18nHtml));
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
+  $('langbtn').textContent = t('langBtn');
+  $('leadLabel').textContent = t(driveVal === 'screw' ? 'leadScrew' : 'leadPulley');
+  $('leadHint').textContent = t(driveVal === 'screw' ? 'leadScrewHint' : 'leadPulleyHint');
+  Object.keys(exState).forEach(renderExample);
+  try {
+    localStorage.setItem('servo-lang', lang);
+    const url = new URL(location.href);
+    if (lang === 'en') url.searchParams.set('lang', 'en'); else url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  } catch (e) {}
+  copyPayloads = [];
+  selectMotor(exState.s_example.example);
+  renderPicker();
+  run(exState.c_example.example);
+  checkModel(exState.m_example.example);
+}
+function toggleLang() {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  applyLang();
+}
+
+/* 首屏 */
+applyLang();
 </script>
 </body>
 </html>
