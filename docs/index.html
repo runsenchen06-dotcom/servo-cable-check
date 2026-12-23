@@ -53,6 +53,30 @@
   .seg button[aria-pressed="true"] { border-color: var(--accent); background: #e8f1fa; color: var(--accent-dark); }
   .seg button[aria-pressed="true"] .s { color: var(--accent-dark); }
 
+  /* 电机点选列表（搜索 + 筛选 + 分组） */
+  .searchwrap input { padding-right: 14px; }
+  .filterlabel { font-weight: 700; font-size: 14px; color: #333; margin: 14px 0 0; }
+  .seg.small button { min-width: 0; min-height: 48px; font-size: 15px; }
+  .picked { margin-top: 14px; background: #e8f1fa; border: 1.5px solid var(--accent);
+    border-radius: 10px; padding: 11px 14px; font-weight: 700; font-size: 16px; color: var(--accent-dark); }
+  .mcount { color: var(--grey); font-size: 14px; margin: 10px 0 6px; }
+  .mlist { max-height: 40vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border: 1.5px solid var(--border); border-radius: 10px; background: #fff; }
+  .mgroup { position: sticky; top: 0; z-index: 1; background: #eef3f8; color: #33506e;
+    font-weight: 700; font-size: 14px; padding: 8px 14px; }
+  .mrow { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    width: 100%; min-height: 52px; padding: 10px 14px; background: #fff; border: none;
+    border-bottom: 1px solid #e7edf2; font: inherit; text-align: left; cursor: pointer; color: var(--text); }
+  .mrow:last-child { border-bottom: none; }
+  .mrow .mm { font-weight: 800; font-size: 17px; word-break: break-all; }
+  .mrow .ms { color: var(--grey); font-size: 14px; white-space: nowrap; }
+  .mrow[aria-pressed="true"] { background: #e8f1fa; box-shadow: inset 4px 0 0 var(--accent); }
+  .mrow[aria-pressed="true"] .ms { color: var(--accent-dark); font-weight: 700; }
+  .mempty { padding: 22px 14px; text-align: center; color: #333; font-size: 15px; }
+  .mempty button { display: block; margin: 14px auto 0; min-height: 48px; padding: 10px 22px;
+    border: 1.5px solid var(--accent); border-radius: 10px; background: #fff; color: var(--accent-dark);
+    font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+
   .checkrow { display: flex; align-items: flex-start; gap: 12px; margin: 16px 0;
     border: 1.5px solid var(--border); border-radius: 10px; padding: 13px 14px; cursor: pointer; }
   .checkrow input { width: 24px; height: 24px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
@@ -222,9 +246,26 @@
   <p class="lead">选好电机、填走线距离，编码器线、动力线、抱闸线和要配的接头一次配齐。</p>
 
   <div class="field">
-    <label for="motor">电机型号
-      <span class="hint">选你已经定的电机，括号里是功率和电压等级。</span></label>
-    <select id="motor"></select>
+    <label for="m_search">电机型号
+      <span class="hint">搜型号或功率，再点选你已经定的电机，不用一台台翻。</span></label>
+    <div class="inputwrap searchwrap"><input id="m_search" type="search" placeholder="如 KR73、750、SR1524" autocomplete="off" spellcheck="false"></div>
+    <div class="filterlabel">系列</div>
+    <div class="seg small" id="m_series">
+      <button type="button" data-v="" aria-pressed="true">全部</button>
+      <button type="button" data-v="HG-MR" aria-pressed="false">MR</button>
+      <button type="button" data-v="HG-KR" aria-pressed="false">KR</button>
+      <button type="button" data-v="HG-SR" aria-pressed="false">SR</button>
+      <button type="button" data-v="HG-JR" aria-pressed="false">JR</button>
+    </div>
+    <div class="filterlabel">电压</div>
+    <div class="seg small" id="m_voltage">
+      <button type="button" data-v="" aria-pressed="true">全部</button>
+      <button type="button" data-v="200V" aria-pressed="false">200V</button>
+      <button type="button" data-v="400V" aria-pressed="false">400V</button>
+    </div>
+    <div class="picked" id="m_picked"></div>
+    <div class="mcount" id="m_count"></div>
+    <div class="mlist" id="m_list" role="listbox" aria-label="电机列表"></div>
   </div>
 
   <div class="field">
@@ -301,10 +342,7 @@ const ENECBL = [2,5,10,20,30,40,50];
 const PWS1 = [2,5,10], BKS1 = [2,5,10];
 const pick = (lens, d) => lens.find(x => x >= d);
 const byBase = {}; MOTORS.forEach(m => byBase[m[0]] = m);
-const sel = document.getElementById('motor');
-MOTORS.forEach(m => { const o = document.createElement('option');
-  o.value = m[0]; o.textContent = `${m[0]}（${m[4]}W / ${m[3]}）`; sel.appendChild(o); });
-sel.value = 'HG-KR73';
+let selectedMotor = 'HG-KR73';
 
 function cableLines(m, d, lead, flex, brake) {
   const lines = []; let ok = true;
@@ -349,6 +387,7 @@ function cableLines(m, d, lead, flex, brake) {
 
 /* ---------- 界面状态 ---------- */
 let torqueMode = 'torque', sVoltage = '200V', leadVal = 'A1', flexVal = 'H';
+let pickerSeries = '', pickerVoltage = '';
 
 function segWire(id, fn) {
   $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
@@ -362,6 +401,8 @@ segWire('s_mode', v => {
   $('f_power').hidden = v !== 'power';
 });
 segWire('s_voltage', v => sVoltage = v);
+segWire('m_series', v => { pickerSeries = v; renderPicker(); });
+segWire('m_voltage', v => { pickerVoltage = v; renderPicker(); });
 segWire('lead', v => leadVal = v);
 segWire('flex', v => flexVal = v);
 
@@ -373,7 +414,8 @@ document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () =>
 /* 改了数，示例提示换成提醒点按钮 */
 [['panel-select','s_example','帮我选'], ['panel-cable','c_example','配线缆'],
  ['panel-model','m_example','查这个型号']].forEach(([panel, note, btn]) => {
-  $(panel).addEventListener('input', () => {
+  $(panel).addEventListener('input', e => {
+    if (e.target.id === 'm_search') return;
     const n = $(note);
     if (!n.hidden) n.textContent = `你改了数，点「${btn}」重新算。`;
   });
@@ -479,10 +521,61 @@ function selectMotor(isExample) {
   $('s_out').innerHTML = html;
 }
 
+/* ---------- 电机点选列表：搜索 + 系列/电压筛选 + 分组 ---------- */
+function renderPicker(keepScroll) {
+  const list = $('m_list');
+  const scrollTop = keepScroll ? list.scrollTop : 0;
+  const q = $('m_search').value.trim().toUpperCase().replace(/[-\s]/g, '');
+  const hit = MOTORS.filter(m =>
+    (!pickerSeries || m[1] === pickerSeries) &&
+    (!pickerVoltage || m[3] === pickerVoltage) &&
+    (!q || m[0].replace(/-/g, '').includes(q) || String(m[4]).includes(q)));
+  const cur = byBase[selectedMotor];
+  $('m_picked').textContent = `已选：${cur[0]}（${cur[4]}W / ${cur[3]}）`;
+  $('m_count').textContent = `共 ${hit.length} 台，点一台选它：`;
+  if (!hit.length) {
+    list.innerHTML = `<div class="mempty">没找到，换个关键词或清掉筛选。
+      <button type="button" onclick="clearPicker()">清除筛选</button></div>`;
+    return;
+  }
+  let html = '';
+  ['HG-MR', 'HG-KR', 'HG-SR', 'HG-JR'].forEach(series => {
+    const group = hit.filter(m => m[1] === series);
+    if (!group.length) return;
+    html += `<div class="mgroup">${series} · ${group.length} 台</div>`;
+    group.forEach(m => {
+      html += `<button type="button" class="mrow" role="option" data-model="${esc(m[0])}"
+        aria-pressed="${m[0] === selectedMotor}" aria-selected="${m[0] === selectedMotor}"
+        onclick="pickMotor('${esc(m[0])}')">
+        <span class="mm">${esc(m[0])}</span>
+        <span class="ms">${m[4]}W · ${m[6]}转 · ${esc(m[3])}</span></button>`;
+    });
+  });
+  list.innerHTML = html;
+  list.scrollTop = scrollTop;
+}
+
+function pickMotor(model) {
+  selectedMotor = model;
+  renderPicker(true);
+  run(false);
+}
+
+function clearPicker() {
+  $('m_search').value = '';
+  pickerSeries = ''; pickerVoltage = '';
+  ['m_series', 'm_voltage'].forEach(id =>
+    $(id).querySelectorAll('button').forEach(b =>
+      b.setAttribute('aria-pressed', b.dataset.v === '')));
+  renderPicker();
+}
+
+$('m_search').addEventListener('input', () => renderPicker());
+
 /* ---------- ② 配线缆 ---------- */
 function run(isExample) {
   hideExample('c_example', isExample);
-  const m = byBase[sel.value];
+  const m = byBase[selectedMotor];
   const d = parseFloat($('distance').value);
   const brake = $('brake').checked;
   const res = cableLines(m, d, leadVal, flexVal, brake);
@@ -543,6 +636,7 @@ function checkModel(isExample) {
 
 /* 首屏示例 */
 selectMotor(true);
+renderPicker();
 run(true);
 checkModel(true);
 </script>
