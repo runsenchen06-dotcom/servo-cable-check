@@ -22,7 +22,9 @@ so neither you nor your AI invents a part number that does not exist.**
    `MR-J3ENSCBL55M-H` → *does not exist, only 2/5/10/20/30/40/50 m*.
 3. **MCP server** so Codex / Claude Code / other MCP clients call the
    checks instead of hallucinating models.
-4. **Web calculator** (`web/index.html`, no build step) for quick checks.
+4. **Web calculator** for quick checks, no install:
+   <https://runsenchen06-dotcom.github.io/servo-cable-check/>
+   (source: `web/index.html`, no build step).
 
 ## Scope (v0.1, deliberately narrow)
 
