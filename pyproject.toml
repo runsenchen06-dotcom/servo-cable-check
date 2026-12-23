@@ -22,3 +22,8 @@ servo-cable-mcp = "servo_cable_check.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.urls]
+Homepage = "https://runsenchen06-dotcom.github.io/servo-cable-check/"
+Repository = "https://github.com/runsenchen06-dotcom/servo-cable-check"
+Issues = "https://github.com/runsenchen06-dotcom/servo-cable-check/issues"
