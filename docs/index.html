@@ -10,15 +10,18 @@
           --green:#0a6b0a; --green-bg:#e7f5e7; --red:#b00020; --red-bg:#fdecec;
           --amber:#8a5a00; --amber-bg:#fff4d6; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  body { font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "PingFang SC", "Microsoft YaHei", sans-serif;
          margin: 0; background: var(--bg); color: var(--text); line-height: 1.55; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 20px 14px 32px; }
   .toprow { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
   h1 { font-size: 24px; margin: 4px 0 6px; }
   .intro { margin: 0 0 18px; color: #333; font-size: 16px; }
-  .langbtn { flex: none; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--accent);
-    border-radius: 999px; background: #fff; color: var(--accent-dark); font: inherit;
-    font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+  .langseg { flex: none; display: flex; border: 1.5px solid var(--accent);
+    border-radius: 999px; overflow: hidden; margin-top: 4px; background: #fff; }
+  .langseg button { min-height: 44px; padding: 8px 12px; border: none; background: #fff;
+    color: var(--accent-dark); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .langseg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  @media (max-width: 460px) { .langseg button { padding: 8px 9px; font-size: 13px; } }
 
   .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 16px; }
   .tab { appearance: none; border: 2px solid var(--border); background: var(--card);
@@ -160,7 +163,11 @@
 <div class="wrap">
 <div class="toprow">
   <h1 data-i18n="title"></h1>
-  <button class="langbtn" id="langbtn" type="button" onclick="toggleLang()"></button>
+  <div class="langseg" id="langseg" role="group" aria-label="Language">
+    <button type="button" data-lang="zh" aria-pressed="true" onclick="setLang('zh')">中文</button>
+    <button type="button" data-lang="en" aria-pressed="false" onclick="setLang('en')">EN</button>
+    <button type="button" data-lang="ja" aria-pressed="false" onclick="setLang('ja')">日本語</button>
+  </div>
 </div>
 <p class="intro" data-i18n="intro"></p>
 
@@ -598,13 +605,113 @@ en: {
   cAccEnecns:'Accessory: MR-ENECNS connector kit for self-fabricating the encoder cable',
   cAccJ3scns:'Accessory: MR-J3SCNS / MR-ENCNS2 connector kit for self-fabricating the encoder cable',
   cCable:'Cable'
+},
+ja: {
+  title:'三菱サーボ選定・ケーブル確認ツール', langBtn:'日本語',
+  intro:'数値を入力するだけで、三菱HGシリーズのサーボモータ、サーボアンプ、ケーブル一式を選定できます。見積書の型番が実在するかも確認でき、存在しない型番を見分けられます。',
+  tab1:'① モータ選定', tab1s:'どれを選ぶか未定', tab2:'② ケーブル選定', tab2s:'モータは決まっている',
+  tab3:'③ 型番チェック', tab3s:'存在しない型番を防ぐ',
+  selH:'モータ選定', selLead:'負荷トルクと必要な回転速度を入力してください。使用できるモータ、サーボアンプ、ケーブル一式を小さい順に表示します。',
+  knowWhat:'分かっている数値は？', modeTorque:'トルクが分かる', modePower:'出力が分かる', modeLoad:'負荷しか分からない',
+  torque:'負荷トルク', torqueHint:'モータ軸に必要なトルクです。トルクが分からず出力だけ分かる場合は、上の「出力が分かる」を選んでください。',
+  power:'負荷出力', powerHint:'9550×出力÷回転速度でトルクに換算します。', powerPh:'例：0.75',
+  drive:'駆動方式', driveScrew:'ボールねじ', drivePulley:'プーリ', drivePulleyS:'ラック＆ピニオンはピニオン径で計算',
+  mass:'負荷質量', massHint:'テーブルや治具を含め、動かすものの質量を大きめに見積もってください。',
+  leadScrew:'ボールねじのリード', leadScrewHint:'ねじが1回転したときに負荷が進む距離です。',
+  leadPulley:'プーリ径', leadPulleyHint:'プーリまたはピニオンのピッチ円直径です。',
+  vspeed:'移動速度', vspeedHint:'負荷に必要な最高速度です。',
+  direction:'移動方向', dirV:'垂直（上下）', dirH:'水平',
+  eff:'伝達効率', effHint:'ボールねじは一般に0.9、ベルトは0.95です。分からなければ初期値のままで構いません。',
+  mu:'摩擦係数', muHint:'水平移動時の摩擦です。直動ガイドはおおむね0.05〜0.15で、分からなければ0.1を使ってください。',
+  margin:'トルク余裕率', marginHint:'余裕を持たせる場合は1.2のように入力します（必要トルクの1.2倍で選定）。分からなければ1のままにしてください。',
+  marginLoadHint:'負荷からの推定は定速運転を前提とし、加速分を含まないため、余裕率は1.5以上を推奨します。',
+  times:'倍', optional:'任意',
+  speed:'必要な回転速度', speedHint:'モータに必要な最高回転速度です。',
+  voltage:'電源電圧', voltageHint:'現場の電源を確認してください。200V電源なら200V級、三相380Vなら400V級を選びます。',
+  any:'指定なし', all:'すべて', v400:'400V級', v400s:'三相380V用',
+  brake:'ブレーキ付き', brakeHint:'電源OFF時に軸を保持する必要がある場合はチェックしてください。垂直軸では必須です。',
+  brakeHint2:'電磁ブレーキ付きモータの場合はチェックしてください。ブレーキケーブルも含めて表示します。',
+  distance:'ケーブル長', distanceHint:'サーボアンプからモータまでの配線長を大きめに見積もってください。入力するとケーブル一式も表示し、空欄ならモータだけを選定します。',
+  distanceHint2:'サーボアンプからモータまでの配線長を大きめに見積もってください。エンコーダケーブルは最大50mです。',
+  metre:'m', adv:'詳細設定（分からなければ変更しないでください）',
+  inertia:'負荷イナーシャ', inertiaHint:'モータ軸換算の負荷イナーシャです。不明なら空欄で構いません。選定は行われますが、イナーシャ比の確認は省略されます。',
+  seriesOnly:'シリーズを限定', seriesHint:'通常は「指定なし」で構いません。', series:'シリーズ',
+  selBtn:'選定する', cableBtn:'ケーブルを表示', modelBtn:'この型番を確認',
+  cableH:'モータは決まっている：ケーブル選定', cableLead:'モータを選び、ケーブル長を入力してください。エンコーダケーブル、パワーケーブル、ブレーキケーブル、必要なコネクタキットをまとめて表示します。',
+  motorModel:'モータ型番', motorHint:'型番や出力で検索し、決まっているモータをタップしてください。78機種を順に探す必要はありません。',
+  searchPh:'例：KR73、750、SR1524',
+  leadDir:'リード線引出し方向（HG-MR／HG-KRのみ）', leadHint:'モータのリード線をどちら側から出すか、取付けスペースに合わせて選んでください。',
+  leadA1:'負荷側引出し', leadA2:'反負荷側引出し',
+  flexQ:'ケーブルは動きますか？', flexH:'動く', flexHs:'ケーブルベア内／軸と一緒に動く場合は高屈曲寿命のH',
+  flexL:'動かない', flexLs:'固定配線の場合は標準のL',
+  modelH:'型番が実在するか確認', modelLead:'見積書や部品表にあるケーブル型番を1件ずつ入力してください。確認できない型番は、存在しない型番の可能性があるため発注しないでください。',
+  cableModel:'ケーブル型番', cableModelHint:'例：MR-J3ENSCBL50M-H。大文字・小文字は問いません。', tryIt:'試す',
+  footer:'独立したオープンソースツールであり、三菱電機とは関係ありません。データはHGシリーズのマニュアルで確認しています。出典と対象範囲はリポジトリのdocs/data-sources.mdをご覧ください。発注前に現行の公式マニュアルで確認してください。絶対位置検出用電池はMR-BAT6V1BJ（サーボアンプCN4接続）、電池中継ケーブルMR-BT6VCBL03Mはオプションです。<br>ソースと不具合報告：<a href="https://github.com/runsenchen06-dotcom/servo-cable-check">github.com/runsenchen06-dotcom/servo-cable-check</a>',
+  exSel:'下記は計算例です（トルク2 N·m、3000 r/min、200V、ブレーキ付き、ケーブル長8m）。数値を変更して「選定する」を押してください。',
+  exCable:'下記は計算例です（HG-KR73、ケーブル長48m）。モータと長さを変更して「ケーブルを表示」を押してください。',
+  exModel:'下記は確認例です。確認したい型番を入力して「この型番を確認」を押してください。',
+  changed:'数値が変更されています。「{btn}」を押して再計算してください。',
+  ampNote:'注意：MR-J4-□BはSSCNET光ファイバネットワークタイプで、三菱のモーションコントローラが必要です。パルス列／アナログ指令で制御する場合は同容量のAタイプ（MR-J4-□A）を選んでください。発注前にコントローラとの組合せを確認してください。',
+  copyBtn:'発注リストをコピー', copied:'コピーしました ✓', copyFail:'コピーできませんでした。結果を長押しして手動でコピーしてください',
+  orderList:'発注リスト', oMotor:'サーボモータ', oAmp:'サーボアンプ', oNote:'注意',
+  picked:'選択中：{m}（{w}W／{v}）', count:'全{n}機種。タップして選択してください：', group:'{s}・{n}機種',
+  rowSpec:'{w}W・{r} r/min・{v}', empty:'見つかりません。キーワードを変えるか、絞り込みを解除してください。', clear:'絞り込みを解除',
+  thUse:'用途', thModel:'型番', thNote:'備考',
+  powerConv:'負荷トルク = 9550×{p}kW ÷ {s} r/min = <b>{t} N·m</b>。このトルクで選定します。',
+  loadCalc:'負荷からの推定：{force}。トルクT = {t} N·m、負荷イナーシャJ = {j} kg·m²、モータ回転速度 = {rpm} r/min。これらの数値で選定し、イナーシャ比も確認します。',
+  forceV:'{m}kgを垂直に持ち上げるため、力F = {m}×9.8 = {f} N',
+  forceH:'{m}kgを水平に押すため、摩擦力F = {mu}×{m}×9.8 = {f} N',
+  loadWarn:'定速運転を前提とした推定で、加速トルクとボールねじ／プーリ自体のイナーシャは含みません。余裕率は1.5以上を推奨します（初期値1.5、変更可）。加減速が速い場合や起動・停止が多い場合は、さらに余裕を持たせてください。',
+  errMissing:'入力が不足しています',
+  errTorqueSpeed:'トルクと回転速度には正の数値を入力し、もう一度「選定する」を押してください。',
+  errPowerSpeed:'出力と回転速度には正の数値を入力し、もう一度「選定する」を押してください。',
+  errLoad:'負荷質量、{lead}、移動速度には正の数値を入力し、効率は0〜1の範囲にしてください。確認後、もう一度「選定する」を押してください。',
+  noFit:'容量の足りるモータがありません',
+  noFitSpeed:'トルクが足りるモータの定格回転速度は最高{max} r/minで、必要な{speed} r/minに届きません（定格回転速度が連続運転の上限で、最高回転速度は短時間のみです）。対策：必要な回転速度を下げるか、減速機を使ってモータ回転速度を下げ、トルクを大きくしてください。',
+  noFitTorque:'トルク×余裕率 = {t} N·mが、対象範囲で最大の定格トルクを超えています。対策：減速機を使うか、2台のモータで負荷を分担してください。',
+  fitSummary:'使用できるモータは{n}機種あります。小さい順に{k}機種を表示します：',
+  recommended:'推奨',
+  specs:'{w}W・定格トルク{t} N·m・定格回転速度{r} r/min・{v}級{brake}',
+  withBrake:'・ブレーキ付き',
+  specsCable:'{w}W・定格トルク{t} N·m・定格回転速度{r} r/min・{v}級、推奨サーボアンプ{amp}',
+  barLabel:'定格トルクの<b>{pct}%</b>を使用{hot}',
+  barHot:'（余裕がほとんどありません。負荷を小さく見積もっていないか確認してください）',
+  inertiaOver:'⚠ イナーシャ比{ratio}倍は、マニュアル推奨値{max}倍を超えています。調整が難しくなります。対策：モータを1サイズ大きくするか、減速機を使ってください。',
+  inertiaOk:'イナーシャ比{ratio}倍、マニュアル推奨値{max}倍以下 ✓ 適正',
+  cableFail:'ケーブルを選定できません', cableOk:'✓ ケーブル選定は成立します。下記一式をそろえてください', cableFail2:'ケーブルを選定できません',
+  selNote:'注意：定格トルクと定格回転速度で選定しています。ピークトルク、稼働率、回生エネルギーは、実際の運転パターンで別途確認してください。',
+  vExists:'実在します', vNotExists:'存在しません', vUnknown:'確認できません',
+  vExistsDetail:'{m}はマニュアルにある長さの選択肢で、発注できます。',
+  vExistsExact:'{m}はマニュアルにある配線オプションで、発注できます。',
+  vNotDetail:'{m}という型番はありません。このシリーズの長さは{lens}mだけです。見積書にこの型番がある場合、存在しない型番か誤記の可能性が高いです。',
+  vUnknownDetail:'{m}は本ツールのデータベースにありません。存在しない型番の可能性があるものとして扱い、発注前にマニュアルで確認してください。',
+  ekcblWarn:'⚠ 4線式です。サーボアンプのパラメータを4線式エンコーダに設定してください（[Pr. PC04]）。設定しないとAL.16が発生します。',
+  cDistErr:'ケーブル長には正の数値を入力してください',
+  cNoBrake:'✗ {m}にはマニュアル上ブレーキ付き仕様がありません（JRは1500 r/minで22kW以上、1000 r/minで15kW以上）。',
+  cOver50:'✗ {d}mはエンコーダケーブルの上限50mを超えています。そのような完成品ケーブルはなく、55M／65M／70Mという型番も存在しません。',
+  cOver50Fix:'対策：サーボアンプをモータに近づけるか、リモート盤にサーボアンプを入れ、主盤からSSCNET光ファイバで接続してください（1区間最大50m、連結可）。',
+  cEnc:'エンコーダケーブル：MR-ENECBL{n}M-H-MTH（IP67。このモータにはMR-J3ENSCBLを使いません）',
+  cEncStd:'エンコーダケーブル：MR-J3ENSCBL{n}M-{flex}（IP67）',
+  cEncNoLen:'✗ MR-J3ENSCBL-{flex}には{d}mに対応する長さがありません（{lens}mのみ）。標準タイプは最大30mで、40／50mには-Hが必要です。',
+  cShort:'モータ側短ケーブル：MR-J3JSCBL03M-{lead}-L（0.3m、MR／KRでは必須）',
+  cPower:'パワーケーブル：MR-PWS1CBL{n}M-{lead}-{flex}',
+  cBrake:'ブレーキケーブル：MR-BKS1CBL{n}M-{lead}-{flex}（ブレーキ電源DC24V）',
+  cLongWarn:'⚠ パワー／ブレーキ用完成品ケーブルは2／5／10mだけです。{d}mでは自作が必要です（中継短ケーブルMR-PWS2CBL03M-{lead}-L／MR-BKS2CBL03M-{lead}-Lと自備ケーブル）。それより長い完成品型番は存在しません。長距離では電圧降下に注意してください。',
+  cAccEcnm:'付属品：エンコーダケーブル自作用コネクタキットMR-ECNM（EKCBLタイプ）',
+  cPowerTerm:'パワーケーブル：自作し、モータ端子箱に接続（マニュアルにパワー用コネクタキットの記載はありません。定格電流で電線サイズを選び、電圧降下を確認してください）',
+  cFan:'冷却ファン電源用コネクタキット：MR-PWCNF',
+  cPowerKit:'パワーケーブル：自作＋コネクタキット{kit}',
+  cBrakeKit:'ブレーキケーブル：自作＋コネクタキット{kit}（ブレーキ電源DC24V）',
+  cAccEnecns:'付属品：エンコーダケーブル自作用コネクタキットMR-ENECNS',
+  cAccJ3scns:'付属品：エンコーダケーブル自作用コネクタキットMR-J3SCNS／MR-ENCNS2',
+  cCable:'ケーブル'
 }};
 let lang = 'zh';
 try {
   const q = new URLSearchParams(location.search).get('lang');
-  lang = (q === 'en' || q === 'zh') ? q : (localStorage.getItem('servo-lang') || 'zh');
+  lang = ['zh','en','ja'].includes(q) ? q : (localStorage.getItem('servo-lang') || 'zh');
 } catch (e) { lang = 'zh'; }
-if (lang !== 'en') lang = 'zh';
+if (!['zh','en','ja'].includes(lang)) lang = 'zh';
 const t = (k, vars) => {
   let s = (STR[lang] && STR[lang][k]) || STR.zh[k] || k;
   if (vars) Object.keys(vars).forEach(k2 => s = s.split('{' + k2 + '}').join(vars[k2]));
@@ -729,19 +836,19 @@ function hideExample(id, isExample) {
 
 /* ---------- 线缆清单渲染：用途 | 型号 | 说明 ---------- */
 function parseCable(s) {
-  const sep = lang === 'zh' ? '：' : ':';
+  const sep = lang === 'en' ? ':' : '：';
   const i = s.indexOf(sep);
   const use = i >= 0 ? s.slice(0, i) : t('cCable');
   const rest = (i >= 0 ? s.slice(i + sep.length) : s).trim();
   const hit = rest.match(/MR-[A-Z0-9]+(?:-[A-Z0-9]+)*/);
   if (!hit) {
-    const j = lang === 'zh' ? rest.indexOf('，') : rest.indexOf(',');
+    const j = lang === 'zh' ? rest.indexOf('，') : lang === 'ja' ? rest.indexOf('、') : rest.indexOf(',');
     return j > 0 ? [use, rest.slice(0, j), rest.slice(j + 1).replace(/[（）()]/g, '').trim()]
                  : [use, rest, ''];
   }
   const model = hit[0];
   let note = (rest.slice(0, hit.index) + ' ' + rest.slice(hit.index + model.length))
-    .replace(/[（）()]/g, ' ').replace(/\s*\+\s*/g, lang === 'zh' ? '，' : ', ')
+    .replace(/[（）()]/g, ' ').replace(/\s*\+\s*/g, lang === 'zh' ? '，' : lang === 'ja' ? '、' : ', ')
     .replace(/\s+/g, ' ').replace(/^[，。、,\s]+|[，。、,\s]+$/g, '');
   return [use, model, note];
 }
@@ -768,16 +875,16 @@ function errBox(title, detail) {
 /* ---------- 复制订货清单 ---------- */
 function orderText(m, brake, lines) {
   const out = [t('orderList'),
-    `${t('oMotor')}${lang === 'zh' ? '：' : ': '}${m[0] + (brake && m[12] ? 'B' : '')} ×1`,
-    `${t('oAmp')}${lang === 'zh' ? '：' : ': '}${m[2]} ×1`];
+    `${t('oMotor')}${lang === 'en' ? ': ' : '：'}${m[0] + (brake && m[12] ? 'B' : '')} ×1`,
+    `${t('oAmp')}${lang === 'en' ? ': ' : '：'}${m[2]} ×1`];
   (lines || []).forEach(([cls, s]) => {
-    if (cls === 'warn') out.push(`${t('oNote')}${lang === 'zh' ? '：' : ': '}${s.replace(/^⚠\s*/, '')}`);
+    if (cls === 'warn') out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${s.replace(/^⚠\s*/, '')}`);
     else if (cls !== 'err') {
       const [use, model, note] = parseCable(s);
-      out.push(`${use}${lang === 'zh' ? '：' : ': '}${model}${note ? (lang === 'zh' ? `（${note}）` : ` (${note})`) : ''} ×1`);
+      out.push(`${use}${lang === 'en' ? ': ' : '：'}${model}${note ? (lang === 'en' ? ` (${note})` : `（${note}）`) : ''} ×1`);
     }
   });
-  out.push(`${t('oNote')}${lang === 'zh' ? '：' : ': '}${t('ampNote').replace(/^(提醒|Note)[：:]\s*/, '')}`);
+  out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${t('ampNote').replace(/^(提醒|Note|注意)[：:]\s*/, '')}`);
   return out.join('\n');
 }
 function copyButton(payload) {
@@ -1015,19 +1122,19 @@ function checkModel(isExample) {
 
 /* ---------- 语言切换 ---------- */
 function applyLang() {
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   document.title = t('title');
   document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
   document.querySelectorAll('[data-i18n-html]').forEach(el => el.innerHTML = t(el.dataset.i18nHtml));
   document.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
-  $('langbtn').textContent = t('langBtn');
+  $('langseg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   $('leadLabel').textContent = t(driveVal === 'screw' ? 'leadScrew' : 'leadPulley');
   $('leadHint').textContent = t(driveVal === 'screw' ? 'leadScrewHint' : 'leadPulleyHint');
   Object.keys(exState).forEach(renderExample);
   try {
     localStorage.setItem('servo-lang', lang);
     const url = new URL(location.href);
-    if (lang === 'en') url.searchParams.set('lang', 'en'); else url.searchParams.delete('lang');
+    if (lang === 'zh') url.searchParams.delete('lang'); else url.searchParams.set('lang', lang);
     history.replaceState(null, '', url);
   } catch (e) {}
   copyPayloads = [];
@@ -1036,8 +1143,9 @@ function applyLang() {
   run(exState.c_example.example);
   checkModel(exState.m_example.example);
 }
-function toggleLang() {
-  lang = lang === 'zh' ? 'en' : 'zh';
+function setLang(l) {
+  if (!['zh','en','ja'].includes(l)) return;
+  lang = l;
   applyLang();
 }
 
