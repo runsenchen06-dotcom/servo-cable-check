@@ -5,6 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](pyproject.toml)
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
+[![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![网页版](https://img.shields.io/badge/%E7%BD%91%E9%A1%B5%E7%89%88-%E5%9C%A8%E7%BA%BF-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/)
 
 [English](README.md) | **中文** | [日本語](README.ja.md)
@@ -45,7 +46,7 @@
    （源码 `web/index.html`，无构建步骤、无追踪，输入不出你的设备）。
    手机版截图：[assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 范围（v0.2）
+## 范围（v0.3）
 
 - HG 手册里 78 台电机全录：HG-MR（5）、HG-KR（5）、HG-SR（20，
   200V 和 400V）、HG-JR（48，1000/1500/3000 转，200V 和 400V）。

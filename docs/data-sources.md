@@ -1,6 +1,6 @@
 # Data sources and scope
 
-Every rule in v0.2 is traceable to the Mitsubishi HG-series servo
+Every rule in v0.3 is traceable to the Mitsubishi HG-series servo
 motor technical manual, Vol.3 (HG-MR/HG-KR/HG-SR/HG-JR/HG-RR/HG-UR/
 HG-AK). Printed page numbers below refer to that manual. No manual
 text or drawings are reproduced in this repository - only model
@@ -54,7 +54,7 @@ suffixes (-RJ, -RJ010, ...) are not checked.
 Correction vs v0.1: HG-SR brake is a separate connector
 (MR-BKCNS1 family), not combined with the power connector.
 
-## Scope limits (v0.2)
+## Scope limits (v0.3)
 
 - HG-RR / HG-UR / HG-AK are in the manual but not yet encoded.
 - Selection checks rated (continuous) torque and rated speed only;

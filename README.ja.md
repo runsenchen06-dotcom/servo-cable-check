@@ -6,6 +6,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](pyproject.toml)
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
+[![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![Webツール](https://img.shields.io/badge/Web%E3%83%84%E3%83%BC%E3%83%AB-%E5%85%AC%E9%96%8B%E4%B8%AD-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/?lang=ja)
 
 [English](README.md) | [中文](README.zh.md) | **日本語**
@@ -54,7 +55,7 @@ Webツール（インストール不要、計算はすべてブラウザ内）�
    入力は端末外に出ません）。モバイル画面：
    [assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 対象範囲（v0.2）
+## 対象範囲（v0.3）
 
 - HGマニュアルの78機種すべて：HG-MR（5）、HG-KR（5）、HG-SR（20、
   200V/400V）、HG-JR（48、1000/1500/3000 r/min、200V/400V）。

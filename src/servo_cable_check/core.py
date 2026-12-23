@@ -1,6 +1,6 @@
 """Deterministic Mitsubishi HG-series servo selection and cable checks.
 
-Data scope (v0.2): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
+Data scope (v0.3): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
 HG-series technical manual (Vol.3), with ratings, recommended MR-J4
 amplifier, recommended load inertia ratio, and the corresponding
 encoder / power / brake cables and connector kits from chapter 5.

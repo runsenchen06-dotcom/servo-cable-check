@@ -6,6 +6,7 @@ so you never order a part number that does not exist.**
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python >=3.10](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](pyproject.toml)
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
+[![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![Web calculator](https://img.shields.io/badge/web%20calculator-live-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/)
 
 **English** | [中文](README.zh.md) | [日本語](README.ja.md)
@@ -55,7 +56,7 @@ Web calculator (no install, runs entirely in your browser):
    (source: `web/index.html`, no build step, no tracking, inputs never
    leave your device). Mobile view: [assets/screenshot-mobile.png](assets/screenshot-mobile.png).
 
-## Scope (v0.2)
+## Scope (v0.3)
 
 - All 78 motors in the HG manual: HG-MR (5), HG-KR (5), HG-SR (20,
   200 V and 400 V), HG-JR (48, 1000/1500/3000 r/min, 200 V and 400 V).
