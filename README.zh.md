@@ -7,6 +7,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
 [![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![网页版](https://img.shields.io/badge/%E7%BD%91%E9%A1%B5%E7%89%88-%E5%9C%A8%E7%BA%BF-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/runsenchen06-dotcom/servo-cable-check)](https://m8ven.ai/mcp/runsenchen06-dotcom/servo-cable-check?s=readme)
 
 [English](README.md) | **中文** | [日本語](README.ja.md)
 
@@ -37,8 +38,9 @@
 4. **查型号防假**：把 BOM 或供应商给的型号粘进来查，
    `MR-J3ENSCBL55M-H` → *不存在，只有 2/5/10/20/30/40/50 米*。
 5. **一键复制订货清单**（网页版）：电机+放大器+整套线缆复制成
-   文本，直接粘给采购或供应商。结果里还提醒：MR-J4-□B 是 SSCNET
-   光纤网络型，用脉冲/模拟量控制的选同容量 A 型。填上控制器到
+   文本，直接粘给采购或供应商。放大器控制方式可切换：B 型
+   （SSCNET 光纤，三菱运动控制器）或 A 型（脉冲/模拟量），结果
+   和订货清单按选的类型出型号。填上控制器到
    放大器的距离和台数，SSCNET 光纤（MR-J3BUS，单段最长 50 米）
    也一起配出来。
 6. **MCP 服务器**：让 Codex / Claude Code 等 MCP 客户端直接调用
@@ -48,17 +50,29 @@
    （源码 `web/index.html`，无构建步骤、无追踪，输入不出你的设备）。
    手机版截图：[assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 范围（v0.4.1）
+## 范围（v0.5.0）
 
-- HG 手册里 78 台电机全录：HG-MR（5）、HG-KR（5）、HG-SR（20，
-  200V 和 400V）、HG-JR（48，1000/1500/3000 转，200V 和 400V）。
-  额定值、推荐 MR-J4 放大器（标准组合，同容量 A/B/GF 型都认）、
-  推荐负载惯量比、线缆分组，全部手册核对，见
+包含：
+
+- 78 台电机：HG-MR（5）、HG-KR（5）、HG-SR（20，200V 和 400V）、
+  HG-JR（48，1000/1500/3000 转，200V 和 400V）。
+- MR-J4 放大器：同容量 A 型（脉冲·模拟量）、B 型（SSCNET 光纤）、
+  GF 型，含 100V 的 A1/B1（只有 MR/KR 小容量）、400V 的 B4/GF4、
+  大功率 DU 驱动单元；GF 型没有 DU 和 400V 70 档。网页、命令行
+  （`--amplifier-type`）、MCP（`amplifier_type`）都能选 A/B，
+  结果和订货清单按选的类型出型号；SSCNET 光纤只有 B 型用。
+- 编码器线、动力线、抱闸线、接头组件和 SSCNET 光纤。额定值、
+  推荐放大器、推荐负载惯量比、线缆分组，全部手册核对，见
   [docs/data-sources.md](docs/data-sources.md)。
-- 选型只查额定转矩（连续）和额定转速。峰值转矩、负载率、再生
-  能量还要按真实运动曲线另算。
-- 范围外一律报"无法确认"，不猜。电池套装 `MR-BAT6V1SET` 本手册
-  未收录（只核到 `MR-BAT6V1BJ`），所以报无法确认。
+
+不包含：
+
+- HG-RR / HG-UR / HG-AK 电机。
+- MR-JE 放大器、MR-J5 放大器。
+- 电池套装 `MR-BAT6V1SET`（本手册未收录，只核到 `MR-BAT6V1BJ`）。
+
+选型只查额定转矩（连续）和额定转速。峰值转矩、负载率、再生
+能量还要按真实运动曲线另算。范围外一律报"无法确认"，不猜。
 
 ## 安装
 

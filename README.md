@@ -8,6 +8,7 @@ so you never order a part number that does not exist.**
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
 [![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![Web calculator](https://img.shields.io/badge/web%20calculator-live-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/runsenchen06-dotcom/servo-cable-check)](https://m8ven.ai/mcp/runsenchen06-dotcom/servo-cable-check?s=readme)
 
 **English** | [中文](README.zh.md) | [日本語](README.ja.md)
 
@@ -47,8 +48,9 @@ Web calculator (no install, runs entirely in your browser):
    `MR-J3ENSCBL55M-H` → *does not exist, only 2/5/10/20/30/40/50 m*.
 5. **One-click order list** (web calculator): copy motor + amplifier +
    full cable set as plain text and paste it to purchasing or your
-   supplier. Results also warn that MR-J4-□B is the SSCNET fiber
-   network type — pulse/analog control needs the same-capacity A type.
+   supplier. Amplifier control type is switchable: B type (SSCNET
+   fiber, Mitsubishi motion controller) or A type (pulse/analog);
+   the result and order list show the type you picked.
    Give the controller-to-amplifier distance and axis count and the
    SSCNET fiber segments (MR-J3BUS, 50 m max per segment) are selected
    too.
@@ -59,20 +61,34 @@ Web calculator (no install, runs entirely in your browser):
    (source: `web/index.html`, no build step, no tracking, inputs never
    leave your device). Mobile view: [assets/screenshot-mobile.png](assets/screenshot-mobile.png).
 
-## Scope (v0.4.1)
+## Scope (v0.5.0)
 
-- All 78 motors in the HG manual: HG-MR (5), HG-KR (5), HG-SR (20,
-  200 V and 400 V), HG-JR (48, 1000/1500/3000 r/min, 200 V and 400 V).
-  Ratings, recommended MR-J4 amplifier (standard combination; A/B/GF
-  types of the same capacity accepted), recommended load inertia
-  ratio, and cable groups are manual-verified; see
+Included:
+
+- All 78 motors: HG-MR (5), HG-KR (5), HG-SR (20, 200 V and 400 V),
+  HG-JR (48, 1000/1500/3000 r/min, 200 V and 400 V).
+- MR-J4 amplifiers: A type (pulse/analogue), B type (SSCNET fibre)
+  and GF type of the same capacity, incl. 100 V A1/B1 (small
+  HG-MR/KR only), 400 V B4/GF4 and DU drive units. GF has no DU or
+  400 V 70 variant. Pick A or B in the web calculator, CLI
+  (`--amplifier-type`) or MCP (`amplifier_type`); the result and
+  order list show that type, and SSCNET fibre is B-type only.
+- Encoder/power/brake cables, connector kits and SSCNET fibre.
+  Ratings, recommended amplifier, recommended load inertia ratio and
+  cable groups are manual-verified; see
   [docs/data-sources.md](docs/data-sources.md).
-- Selection uses rated torque (continuous) and rated speed. Peak
-  torque, duty cycle and regenerative energy still need checking
-  against the real motion profile.
-- Anything outside scope returns "cannot be confirmed", never a guess.
-  The battery set `MR-BAT6V1SET` is not listed in this manual (only
-  `MR-BAT6V1BJ` is verified), so it reports "cannot be confirmed".
+
+NOT included:
+
+- HG-RR / HG-UR / HG-AK motors.
+- MR-JE amplifiers and MR-J5 amplifiers.
+- The battery set `MR-BAT6V1SET` (not listed in this manual; only
+  `MR-BAT6V1BJ` is verified).
+
+Selection uses rated torque (continuous) and rated speed only. Peak
+torque, duty cycle and regenerative energy still need checking
+against the real motion profile. Anything outside scope returns
+"cannot be confirmed", never a guess.
 
 ## Install
 

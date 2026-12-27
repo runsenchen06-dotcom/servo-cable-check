@@ -155,6 +155,17 @@
   .verdict.bad .mark, .verdict.bad .word { color: var(--red); }
   .verdict.unknown .mark, .verdict.unknown .word { color: #b97a06; }
 
+  .coverage { background: var(--card); border: 1.5px solid var(--border);
+    border-left: 5px solid var(--accent); border-radius: 12px;
+    padding: 13px 15px 11px; margin: 0 0 16px; font-size: 14.5px; }
+  .coverage .ct { font-weight: 800; font-size: 16px; margin: 0 0 7px; }
+  .coverage p { margin: 5px 0; }
+  .coverage .cin { color: #14532d; }
+  .coverage .cout { color: #7a0016; }
+  .sscnetna { margin: 18px 0 4px; }
+  .sscnetna[hidden] { display: none; }
+  details.adv[hidden] { display: none; }
+
   footer { margin-top: 24px; color: var(--grey); font-size: 13.5px; line-height: 1.7; }
   footer a { color: var(--accent); }
 </style>
@@ -170,6 +181,14 @@
   </div>
 </div>
 <p class="intro" data-i18n="intro"></p>
+
+<div class="coverage" id="coverage">
+  <p class="ct" data-i18n="covTitle"></p>
+  <p class="cin" data-i18n="covIn"></p>
+  <p class="cout" data-i18n="covOut"></p>
+  <p data-i18n="covSel"></p>
+  <p data-i18n="covUnknown"></p>
+</div>
 
 <div class="tabs" role="tablist">
   <button class="tab" role="tab" aria-selected="true" data-tab="panel-select">
@@ -288,7 +307,18 @@
   </div>
 
 
-  <details class="adv">
+  <div class="field">
+    <span class="flabel"><span data-i18n="ampType"></span>
+      <span class="hint" data-i18n="ampTypeHint"></span></span>
+    <div class="seg" id="s_amptype">
+      <button type="button" data-v="B" aria-pressed="true"><span data-i18n="ampB"></span><span class="s" data-i18n="ampBs"></span></button>
+      <button type="button" data-v="A" aria-pressed="false"><span data-i18n="ampA"></span><span class="s" data-i18n="ampAs"></span></button>
+    </div>
+  </div>
+
+  <div class="info sscnetna" id="s_sscnet_na" hidden data-i18n="sscnetNA"></div>
+
+  <details class="adv" id="s_sscnet_box">
     <summary data-i18n="sscnetAdv"></summary>
     <div class="field">
       <label for="s_sscnet_dist"><span data-i18n="sscnetDist"></span>
@@ -394,7 +424,18 @@
   </label>
 
 
-  <details class="adv">
+  <div class="field">
+    <span class="flabel"><span data-i18n="ampType"></span>
+      <span class="hint" data-i18n="ampTypeHint"></span></span>
+    <div class="seg" id="c_amptype">
+      <button type="button" data-v="B" aria-pressed="true"><span data-i18n="ampB"></span><span class="s" data-i18n="ampBs"></span></button>
+      <button type="button" data-v="A" aria-pressed="false"><span data-i18n="ampA"></span><span class="s" data-i18n="ampAs"></span></button>
+    </div>
+  </div>
+
+  <div class="info sscnetna" id="c_sscnet_na" hidden data-i18n="sscnetNA"></div>
+
+  <details class="adv" id="c_sscnet_box">
     <summary data-i18n="sscnetAdv"></summary>
     <div class="field">
       <label for="c_sscnet_dist"><span data-i18n="sscnetDist"></span>
@@ -556,6 +597,15 @@ zh: {
   cFiber:'SSCNET光纤', fiberCtrl:'控制器→第1台，{d}米', fiberAmp:'放大器之间，台距{d}米',
   fiberIn:'柜内标准', fiberOut:'柜外标准', fiberLong:'长距离高弯曲',
   fiberErr:'✗ SSCNET 光纤有一段 {d} 米，超过单段 50 米上限，没有这种标准光纤。办法：控制器/放大器挪近，或拆成两条链；实在要更长，用三菱电机系统服务的 SC-J3BUS□M-C（1~100 米）。',
+  covTitle:'先说清覆盖范围（下单前必看）',
+  covIn:'✓ 包含：HG-MR / HG-KR / HG-SR / HG-JR 共 78 台电机（200V＋400V）；MR-J4 放大器（A 型脉冲·模拟量 / B 型 SSCNET 光纤 / GF 型，含 100V 的 A1/B1（只有 MR/KR 小容量）、400V 的 B4/GF4、大功率 DU 驱动单元；GF 型没有 DU 和 400V 70 档）；编码器线、动力线、抱闸线、接头组件和 SSCNET 光纤，全部按手册核对。',
+  covOut:'✗ 不包含：HG-RR / HG-UR / HG-AK 电机；MR-JE 放大器；MR-J5 放大器；电池套装 MR-BAT6V1SET（本手册未收录）。',
+  covSel:'选型只查额定转矩和额定转速；峰值转矩、负载率、再生能量要按实际运动曲线另算。',
+  covUnknown:'范围外的型号一律报「无法确认」，绝不猜——查不到先别下单，对照手册确认了再买。',
+  ampType:'放大器控制方式', ampTypeHint:'看控制器怎么发指令：三菱运动控制器走光纤选 B 型；PLC 脉冲或模拟量选 A 型。结果和订货清单里的放大器型号会跟着变。',
+  ampB:'B 型', ampBs:'SSCNET 光纤', ampA:'A 型', ampAs:'脉冲·模拟量',
+  ampNoteA:'提醒：你选的是 A 型（脉冲/模拟量），放大器已按同容量 A 型给出，不用 SSCNET 光纤；控制器须是脉冲或模拟量输出，下单前核对控制器。',
+  sscnetNA:'A 型放大器不用 SSCNET 光纤，光纤选型已隐藏，也不会进订货清单。',
   cCable:'线缆'
 },
 en: {
@@ -664,6 +714,15 @@ en: {
   cFiber:'SSCNET fibre', fiberCtrl:'controller to amplifier 1, {d} m', fiberAmp:'between amplifiers, {d} m spacing',
   fiberIn:'in-cabinet standard', fiberOut:'out-of-cabinet standard', fiberLong:'long-distance, high flex life',
   fiberErr:'✗ One SSCNET segment is {d} m, over the 50 m per-segment maximum; no such standard fibre exists. Move the controller/amplifier closer or split the chain; for longer runs use the SC-J3BUS_-C fibre (1-100 m, Mitsubishi Electric System Service).',
+  covTitle:'Coverage — read this before ordering',
+  covIn:'✓ Included: 78 HG-MR / HG-KR / HG-SR / HG-JR motors (200V + 400V); MR-J4 amplifiers (A type pulse/analogue, B type SSCNET fibre, GF type, incl. 100V A1/B1 for small HG-MR/KR only, 400V B4/GF4, and DU drive units; GF has no DU or 400V 70 variant); encoder, power and brake cables, connector kits and SSCNET fibre — all checked against the manual.',
+  covOut:'✗ NOT included: HG-RR / HG-UR / HG-AK motors; MR-JE amplifiers; MR-J5 amplifiers; the MR-BAT6V1SET battery set (not listed in this manual).',
+  covSel:'Selection checks rated torque and rated speed only. Peak torque, duty cycle and regenerative energy need a separate check against the real motion profile.',
+  covUnknown:'Anything outside this scope returns “cannot confirm” — never a guess. If a part number cannot be confirmed, do not order it until you have checked the manual.',
+  ampType:'Amplifier control type', ampTypeHint:'How does your controller command the drive? Mitsubishi motion controller over fibre = B type. PLC pulse train or analogue = A type. The amplifier in the result and order list follows this choice.',
+  ampB:'B type', ampBs:'SSCNET fibre', ampA:'A type', ampAs:'Pulse / analogue',
+  ampNoteA:'Note: you chose A type (pulse/analogue), so the amplifier shown is the same-size A type and no SSCNET fibre is used. Your controller must output pulse train or analogue command — check it before ordering.',
+  sscnetNA:'A-type amplifiers do not use SSCNET fibre, so fibre selection is hidden and stays out of the order list.',
   cCable:'Cable'
 },
 ja: {
@@ -772,6 +831,15 @@ ja: {
   cFiber:'SSCNET光ファイバ', fiberCtrl:'コントローラ→1台目、{d}m', fiberAmp:'アンプ間、間隔{d}m',
   fiberIn:'盤内標準', fiberOut:'盤外標準', fiberLong:'長距離・高屈曲寿命',
   fiberErr:'✗ SSCNET光ファイバの1区間が{d}mで、1区間最大50mを超えています。そのような標準光ファイバはありません。コントローラ／サーボアンプを近づけるか、系統を分けてください。さらに長い場合は三菱電機システムサービスのSC-J3BUS□M-C（1〜100m）を使ってください。',
+  covTitle:'対象範囲を先に確認してください（発注前に必読）',
+  covIn:'✓ 対象：HG-MR／HG-KR／HG-SR／HG-JR 全78機種（200V＋400V）。MR-J4サーボアンプ（Aタイプ＝パルス列／アナログ指令、Bタイプ＝SSCNET光ファイバ、GFタイプ。100VのA1/B1はHG-MR/KR小容量のみ、400VのB4/GF4、大容量DUドライブユニットを含む。GFタイプにDUと400V 70枠はありません）。エンコーダケーブル、パワーケーブル、ブレーキケーブル、コネクタキット、SSCNET光ファイバ。すべてマニュアルで確認済みです。',
+  covOut:'✗ 対象外：HG-RR／HG-UR／HG-AKモータ、MR-JEサーボアンプ、MR-J5サーボアンプ、バッテリセットMR-BAT6V1SET（本マニュアルに記載なし）。',
+  covSel:'選定は定格トルクと定格回転速度のみ確認します。最大トルク、稼働率、回生エネルギーは実際の運転パターンで別途確認してください。',
+  covUnknown:'対象範囲外の型番はすべて「確認できません」と返し、推測しません。確認できない型番は、マニュアルで確認するまで発注しないでください。',
+  ampType:'サーボアンプの制御方式', ampTypeHint:'コントローラの指令方式で選んでください。三菱モーションコントローラ＋光ファイバならBタイプ、PLCのパルス列／アナログ指令ならAタイプです。結果と発注リストのサーボアンプ型番が連動して変わります。',
+  ampB:'Bタイプ', ampBs:'SSCNET光ファイバ', ampA:'Aタイプ', ampAs:'パルス列／アナログ',
+  ampNoteA:'注意：Aタイプ（パルス列／アナログ指令）を選択したため、サーボアンプは同容量のAタイプで表示し、SSCNET光ファイバは使いません。コントローラがパルス列またはアナログ指令出力であることを発注前に確認してください。',
+  sscnetNA:'AタイプのサーボアンプはSSCNET光ファイバを使わないため、光ファイバ選定を非表示にし、発注リストにも入れません。',
   cCable:'ケーブル'
 }};
 let lang = 'zh';
@@ -794,6 +862,16 @@ const PWS1 = [2,5,10], BKS1 = [2,5,10];
 const pick = (lens, d) => lens.find(x => x >= d);
 const byBase = {}; MOTORS.forEach(m => byBase[m[0]] = m);
 let selectedMotor = 'HG-KR73';
+
+/* 放大器 A/B 变体：推荐型号恒为 B/B4；A、B 两型在范围内所有容量/电压
+   都存在（手册组合表，core.py 的 _acceptable_amplifiers 已审计），
+   同容量换型不会编出不存在的型号。GF 不在此切换（无 DU / 400V 70 档）。 */
+function ampVariant(m, type) {
+  const rec = m[2];
+  const stem = rec.replace(/B4?$/, '');
+  const volt = rec.endsWith('B4') ? '4' : '';
+  return stem + type + volt;
+}
 
 function cableLines(m, d, lead, flex, brake) {
   const lines = []; let ok = true;
@@ -841,6 +919,8 @@ const SSCNET = [['015',0.15,'','fiberIn'],['03',0.3,'','fiberIn'],['05',0.5,'','
   ['20',20,'-A','fiberOut'],['30',30,'-B','fiberLong'],['40',40,'-B','fiberLong'],
   ['50',50,'-B','fiberLong']];
 function fiberLines(prefix) {
+  if ((prefix === 's' ? sAmpType : cAmpType) !== 'B')
+    return {ok:true, lines:[]};  // A 型不用 SSCNET 光纤
   const dist = parseFloat($(prefix + '_sscnet_dist').value);
   if (!(dist > 0)) return {ok:true, lines:[]};
   const axes = Math.max(1, parseInt($(prefix + '_axes').value) || 1);
@@ -867,6 +947,7 @@ function fiberLines(prefix) {
 
 /* ---------- 界面状态 ---------- */
 let torqueMode = 'torque', sVoltage = '200V', leadVal = 'A1', flexVal = 'H';
+let sAmpType = 'B', cAmpType = 'B';
 let driveVal = 'screw', dirVal = 'vertical';
 let pickerSeries = '', pickerVoltage = '';
 let copyPayloads = [];
@@ -900,6 +981,18 @@ segWire('s_dir', v => {
 segWire('s_voltage', v => sVoltage = v);
 segWire('m_series', v => { pickerSeries = v; renderPicker(); });
 segWire('m_voltage', v => { pickerVoltage = v; renderPicker(); });
+segWire('s_amptype', v => {
+  sAmpType = v;
+  $('s_sscnet_box').hidden = v !== 'B';
+  $('s_sscnet_na').hidden = v === 'B';
+  selectMotor(exState.s_example.example);
+});
+segWire('c_amptype', v => {
+  cAmpType = v;
+  $('c_sscnet_box').hidden = v !== 'B';
+  $('c_sscnet_na').hidden = v === 'B';
+  run(exState.c_example.example);
+});
 segWire('lead', v => leadVal = v);
 segWire('flex', v => flexVal = v);
 
@@ -972,10 +1065,10 @@ function errBox(title, detail) {
 }
 
 /* ---------- 复制订货清单 ---------- */
-function orderText(m, brake, lines) {
+function orderText(m, brake, lines, ampType) {
   const out = [t('orderList'),
     `${t('oMotor')}${lang === 'en' ? ': ' : '：'}${m[0] + (brake && m[12] ? 'B' : '')} ×1`,
-    `${t('oAmp')}${lang === 'en' ? ': ' : '：'}${m[2]} ×1`];
+    `${t('oAmp')}${lang === 'en' ? ': ' : '：'}${ampVariant(m, ampType || 'B')} ×1`];
   (lines || []).forEach(([cls, s, qty]) => {
     if (cls === 'warn') out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${s.replace(/^⚠\s*/, '')}`);
     else if (cls !== 'err') {
@@ -983,7 +1076,7 @@ function orderText(m, brake, lines) {
       out.push(`${use}${lang === 'en' ? ': ' : '：'}${model}${note ? (lang === 'en' ? ` (${note})` : `（${note}）`) : ''} ×${qty || 1}`);
     }
   });
-  out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${t('ampNote').replace(/^(提醒|Note|注意)[：:]\s*/, '')}`);
+  out.push(`${t('oNote')}${lang === 'en' ? ': ' : '：'}${t(ampType === 'A' ? 'ampNoteA' : 'ampNote').replace(/^(提醒|Note|注意)[：:]\s*/, '')}`);
   return out.join('\n');
 }
 function copyButton(payload) {
@@ -1078,7 +1171,7 @@ function selectMotor(isExample) {
     const barCls = pct > 100 ? 'over' : pct > 90 ? 'hot' : '';
     html += `<div class="card${idx === 0 ? ' first' : ''}">`;
     if (idx === 0) html += `<span class="badge">${esc(t('recommended'))}</span>`;
-    html += `<div class="model">${esc(m[0] + (brake ? 'B' : ''))} + ${esc(m[2])}</div>`;
+    html += `<div class="model">${esc(m[0] + (brake ? 'B' : ''))} + ${esc(ampVariant(m, sAmpType))}</div>`;
     html += `<div class="specs">${esc(t('specs', {w:m[4], t:m[5], r:m[6], v:m[3],
       brake:brake ? t('withBrake') : ''}))}</div>`;
     html += `<div class="barwrap"><div class="barlabel">${t('barLabel', {pct:pct.toFixed(1),
@@ -1100,8 +1193,8 @@ function selectMotor(isExample) {
         : lines.map(([cls, s]) => cls === 'err' ? errBox(t('cableFail'), s.replace(/^✗\s*/, '')) : (cls === 'warn' ? `<div class="warnbox">${esc(s)}</div>` : '')).join('') +
           (res.ok ? cableBlock(fiber.lines.filter(([cls]) => cls !== 'err')) : '');
     }
-    html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
-    html += copyButton(orderText(m, brake, lines));
+    html += `<div class="ampnote">${esc(t(sAmpType === 'A' ? 'ampNoteA' : 'ampNote'))}</div>`;
+    html += copyButton(orderText(m, brake, lines, sAmpType));
     html += '</div>';
   });
   html += `<div class="note">${esc(t('selNote'))}</div>`;
@@ -1170,13 +1263,13 @@ function run(isExample) {
   const res = {ok: cable.ok && fiber.ok, lines: cable.lines.concat(fiber.lines)};
   let html = '<div class="card first">';
   if (res.ok) html += `<div class="okbanner">${esc(t('cableOk'))}</div>`;
-  html += `<div class="model">${esc(m[0] + (brake && m[12] ? 'B' : ''))} + ${esc(m[2])}</div>`;
-  html += `<div class="specs">${esc(t('specsCable', {w:m[4], t:m[5], r:m[6], v:m[3], amp:m[2]}))}</div>`;
+  html += `<div class="model">${esc(m[0] + (brake && m[12] ? 'B' : ''))} + ${esc(ampVariant(m, cAmpType))}</div>`;
+  html += `<div class="specs">${esc(t('specsCable', {w:m[4], t:m[5], r:m[6], v:m[3], amp:ampVariant(m, cAmpType)}))}</div>`;
   html += res.ok ? cableBlock(res.lines)
     : res.lines.filter(([cls]) => cls === 'err').map(([, s]) => errBox(t('cableFail2'), s.replace(/^✗\s*/, ''))).join('') +
       cableBlock(res.lines.filter(([cls]) => cls !== 'err'));
-  html += `<div class="ampnote">${esc(t('ampNote'))}</div>`;
-  if (res.ok) html += copyButton(orderText(m, brake, res.lines));
+  html += `<div class="ampnote">${esc(t(cAmpType === 'A' ? 'ampNoteA' : 'ampNote'))}</div>`;
+  if (res.ok) html += copyButton(orderText(m, brake, res.lines, cAmpType));
   html += '</div>';
   $('out').innerHTML = html;
 }

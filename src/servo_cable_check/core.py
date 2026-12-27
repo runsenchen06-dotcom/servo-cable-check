@@ -1,10 +1,16 @@
 """Deterministic Mitsubishi HG-series servo selection and cable checks.
 
-Data scope (v0.4.1): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
+Data scope (v0.5.0): every HG-MR / HG-KR / HG-SR / HG-JR motor in the
 HG-series technical manual (Vol.3), with ratings, recommended MR-J4
 amplifier, recommended load inertia ratio, and the corresponding
 encoder / power / brake cables and connector kits from chapter 5.
 Printed page numbers are cited in docs/data-sources.md.
+
+NOT in scope: HG-RR / HG-UR / HG-AK motors, MR-JE amplifiers,
+MR-J5 amplifiers, and the MR-BAT6V1SET battery set (not listed in
+this manual). Selection checks rated torque and rated speed only;
+peak torque, duty cycle and regenerative energy need a separate
+motion-profile calculation.
 
 Anything outside this scope returns "cannot be confirmed" instead of
 guessing. That is the point of the tool: part numbers must not be
@@ -261,6 +267,30 @@ def _acceptable_amplifiers(motor: dict) -> set[str]:
     return out
 
 
+AMPLIFIER_TYPES = ("A", "B", "GF")  # A pulse/analogue, B SSCNET, GF
+
+
+def amplifier_variant(motor, amplifier_type: str = "B") -> str | None:
+    """Same-capacity amplifier model of the requested type for a motor
+    (base model string or MOTORS dict), or None when that variant does
+    not exist in the manual combination tables.
+
+    Only models from _acceptable_amplifiers are ever returned, so a
+    non-existent variant (e.g. MR-J4-DU30KGF, MR-J4-70GF4) can never
+    be produced. A and B exist at every capacity/voltage in scope;
+    GF does not exist for drive units or 400 V 70.
+    """
+    m = MOTORS[motor] if isinstance(motor, str) else motor
+    t = str(amplifier_type).strip().upper()
+    if t not in AMPLIFIER_TYPES:
+        return None
+    rec = m["amplifier"]                   # recommended, always B/B4
+    stem = re.sub(r"B4?$", "", rec)
+    volt = "4" if rec.endswith("B4") else ""
+    candidate = stem + t + volt
+    return candidate if candidate in _acceptable_amplifiers(m) else None
+
+
 def _pick(lengths: list[int], distance: float) -> int | None:
     for length in lengths:
         if length >= distance:
@@ -375,6 +405,7 @@ def check_selection(
     sscnet_distance_m: float | None = None,  # controller -> amplifier 1
     axes: int | None = None,                 # amplifiers in the chain
     amp_spacing_m: float = 0.5,              # between amplifiers
+    amplifier_type: str | None = None,       # "A" pulse, "B" SSCNET, "GF"
 ) -> Result:
     r = Result(ok=True)
     base = motor_base(motor)
@@ -412,15 +443,55 @@ def check_selection(
         )
         return r
 
+    amp_type = (amplifier_type or "B").strip().upper()
+    if amp_type not in AMPLIFIER_TYPES:
+        r.ok = False
+        r.errors.append('amplifier_type must be "A" (pulse/analogue), '
+                        '"B" (SSCNET fibre) or "GF".')
+        return r
+    chosen_amp = amplifier_variant(m, amp_type)
+    if chosen_amp is None:
+        r.ok = False
+        valid = "/".join(sorted(_acceptable_amplifiers(m)))
+        r.errors.append(
+            f"No {amp_type}-type amplifier exists for {base} in the "
+            f"manual combination (valid variants: {valid}). "
+            "GF has no drive-unit (DU) or 400 V 70 variant."
+        )
+        return r
+    if amp_type != "B" and sscnet_distance_m is not None:
+        r.ok = False
+        r.errors.append(
+            f"SSCNET fibre is for B-type amplifiers only; the chosen "
+            f"{amp_type}-type amplifier {chosen_amp} does not use it. "
+            "Drop sscnet_distance_m or choose amplifier_type B."
+        )
+        return r
     r.notes.append(
         f"{base}: {m['output_w']} W, rated {m['rated_torque_nm']:g} N·m "
         f"at {m['rated_speed_rpm']} r/min, {m['voltage']} class, "
-        f"recommended amplifier {m['amplifier']}."
+        f"recommended amplifier {chosen_amp} ({amp_type} type)."
     )
+    r.items.append({
+        "role": "amplifier",
+        "model": chosen_amp,
+        "note": {"A": "MR-J4 A type, pulse/analogue command; "
+                      "no SSCNET fibre",
+                 "B": "MR-J4 B type, SSCNET III/H fibre network; "
+                      "needs a Mitsubishi motion controller",
+                 "GF": "MR-J4 GF type"}[amp_type],
+    })
     if amplifier:
         given = _amplifier_base(amplifier)
         if given in _acceptable_amplifiers(m):
             r.notes.append(f"Amplifier {amplifier} matches the manual combination.")
+            if amplifier_type is not None and given != chosen_amp:
+                r.warnings.append(
+                    f"Explicit amplifier {given} overrides "
+                    f"amplifier_type={amp_type} ({chosen_amp}); the "
+                    "explicit model is the one validated."
+                )
+                r.items[0]["model"] = given
             if amplifier.strip().upper() != given:
                 r.warnings.append(
                     "Amplifier variant suffix (-RJ/-GF/...) was not checked; "
@@ -601,14 +672,18 @@ def select_motor(
     sscnet_distance_m: float | None = None,  # controller -> amplifier 1
     axes: int | None = None,                 # amplifiers in the chain
     amp_spacing_m: float = 0.5,              # between amplifiers
+    amplifier_type: str = "B",               # "A" pulse, "B" SSCNET, "GF"
 ) -> Result:
     """Rank motors whose rated torque (x margin) covers the load torque
     and whose rated speed covers the required speed, smallest first.
 
     Give either load_torque_nm, or power_kw + required_speed_rpm
     (torque [N·m] = 9550 x power [kW] / speed [r/min]).
-    Each candidate includes the amplifier and, when distance_m is
-    given, the full corresponding cable set from check_selection.
+    Each candidate includes the amplifier (amplifier_type "A" pulse/
+    analogue, "B" SSCNET fibre, "GF"; same capacity, only variants
+    that exist in the manual) and, when distance_m is given, the
+    full corresponding cable set from check_selection. SSCNET fibre
+    selection requires type B.
     """
     r = Result(ok=True)
     if load_torque_nm is None and power_kw is not None \
@@ -643,6 +718,20 @@ def select_motor(
             r.ok = False
             r.errors.append("series must be HG-MR, HG-KR, HG-SR or HG-JR.")
             return r
+    amp_type = str(amplifier_type or "B").strip().upper()
+    if amp_type not in AMPLIFIER_TYPES:
+        r.ok = False
+        r.errors.append('amplifier_type must be "A" (pulse/analogue), '
+                        '"B" (SSCNET fibre) or "GF".')
+        return r
+    if amp_type != "B" and sscnet_distance_m is not None:
+        r.ok = False
+        r.errors.append(
+            f"SSCNET fibre is for B-type amplifiers only; "
+            f"{amp_type}-type amplifiers do not use it. Drop "
+            "sscnet_distance_m or choose amplifier_type B."
+        )
+        return r
 
     need_torque = load_torque_nm * torque_margin
     pool = [(b, m) for b, m in MOTORS.items()
@@ -679,10 +768,12 @@ def select_motor(
     for base, m in both[:max_candidates]:
         rotor = (m["brake_inertia_1e4"] if brake and m["brake_inertia_1e4"]
                  else m["inertia_1e4"]) * 1e-4
+        cand_amp = amplifier_variant(m, amp_type)
         cand = {
             "motor": base + ("B" if brake else ""),
             "series": m["series"],
-            "amplifier": m["amplifier"],
+            "amplifier": cand_amp or m["amplifier"],
+            "amplifier_type": amp_type if cand_amp else "B",
             "voltage_class": m["voltage"],
             "rated_output_w": m["output_w"],
             "rated_torque_nm": m["rated_torque_nm"],
@@ -695,6 +786,13 @@ def select_motor(
             "inertia_ratio_limit": m["inertia_ratio_limit"],
             "warnings": [],
         }
+        if cand_amp is None:
+            cand["warnings"].append(
+                f"No {amp_type}-type amplifier exists for {base} in "
+                f"the manual combination; B type {m['amplifier']} "
+                "is shown instead. GF has no drive-unit (DU) or "
+                "400 V 70 variant."
+            )
         if load_inertia_kgm2 is not None:
             ratio = load_inertia_kgm2 / rotor
             cand["inertia_ratio"] = round(ratio, 2)
@@ -705,11 +803,12 @@ def select_motor(
                     "expect tuning difficulty - consult the manual/vendor."
                 )
         if distance_m is not None:
-            cables = check_selection(base, m["amplifier"],
+            cables = check_selection(base, cand["amplifier"],
                                      distance_m=distance_m, brake=brake,
                                      sscnet_distance_m=sscnet_distance_m,
                                      axes=axes,
-                                     amp_spacing_m=amp_spacing_m)
+                                     amp_spacing_m=amp_spacing_m,
+                                     amplifier_type=cand["amplifier_type"])
             cand["cables"] = cables.to_dict()
             if not cables.ok:
                 cand["warnings"].append(

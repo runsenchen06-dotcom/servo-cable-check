@@ -5,8 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from servo_cable_check import (  # noqa: E402
-    MOTORS, check_cable_model, check_selection, select_motor,
-    select_sscnet_fiber)
+    MOTORS, amplifier_variant, check_cable_model, check_selection,
+    select_motor, select_sscnet_fiber)
 from servo_cable_check.mcp_server import handle  # noqa: E402
 
 
@@ -90,6 +90,16 @@ class McpTests(unittest.TestCase):
         names = [t["name"] for t in resp["result"]["tools"]]
         self.assertEqual(names, ["check_servo_cable_selection",
                                  "check_cable_model", "select_servo_motor"])
+
+    def test_tool_annotations(self):
+        resp = handle({"jsonrpc": "2.0", "id": 7, "method": "tools/list"})
+        expected = {"readOnlyHint": True, "destructiveHint": False,
+                    "idempotentHint": True, "openWorldHint": False}
+        self.assertEqual(len(resp["result"]["tools"]), 3)
+        for tool in resp["result"]["tools"]:
+            self.assertEqual(tool["annotations"], expected)
+            for value in tool["annotations"].values():
+                self.assertIsInstance(value, bool)
 
     def test_tool_call(self):
         resp = handle({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -353,6 +363,131 @@ class AuditRegressionTests(unittest.TestCase):
             r = check_selection(motor, distance_m=5)
             self.assertTrue(r.ok, (motor, r.errors))
             self.assertTrue(check_cable_model(motor).ok, motor)
+
+
+class AmplifierTypeTests(unittest.TestCase):
+    """v0.5.0: A (pulse) / B (SSCNET) / GF selection, never invented."""
+
+    def test_a_variant_every_motor_exists_and_validates(self):
+        # A and B exist at every capacity/voltage in scope; every
+        # produced model must pass the manual-combination validation.
+        for base in MOTORS:
+            for amp_type in ("A", "B"):
+                model = amplifier_variant(base, amp_type)
+                self.assertIsNotNone(model, (base, amp_type))
+                r = check_selection(base, model, distance_m=5)
+                self.assertTrue(r.ok, (base, model, r.errors))
+
+    def test_select_motor_a_type(self):
+        r = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                         voltage_class="200V", brake=True, distance_m=8,
+                         amplifier_type="A")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.candidates[0]["amplifier"], "MR-J4-70A")
+        self.assertEqual(r.candidates[0]["amplifier_type"], "A")
+        cable_models = [i["model"] for i in
+                        r.candidates[0]["cables"]["items"]]
+        self.assertIn("MR-J4-70A", cable_models)
+
+    def test_select_motor_default_stays_b(self):
+        r = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                         voltage_class="200V", brake=True)
+        self.assertEqual(r.candidates[0]["amplifier"], "MR-J4-70B")
+
+    def test_a_type_400v(self):
+        r = select_motor(load_torque_nm=7.0, required_speed_rpm=2000,
+                         voltage_class="400V", brake=True,
+                         amplifier_type="A")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.candidates[0]["motor"], "HG-SR1524B")
+        self.assertEqual(r.candidates[0]["amplifier"], "MR-J4-200A4")
+        # JR734 capacity is 100 (no 70B4/70A4 exists)
+        self.assertEqual(amplifier_variant("HG-JR734", "A"),
+                         "MR-J4-100A4")
+
+    def test_a_type_drive_unit(self):
+        r = select_motor(load_torque_nm=180, required_speed_rpm=1500,
+                         voltage_class="200V", series="HG-JR",
+                         amplifier_type="A")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.candidates[0]["motor"], "HG-JR30K1M")
+        self.assertEqual(r.candidates[0]["amplifier"], "MR-J4-DU30KA")
+        r4 = select_motor(load_torque_nm=270, required_speed_rpm=1500,
+                          voltage_class="400V", series="HG-JR",
+                          amplifier_type="A")
+        self.assertEqual(r4.candidates[0]["amplifier"], "MR-J4-DU45KA4")
+
+    def test_gf_type_and_gf_missing_for_du(self):
+        r = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                         voltage_class="200V", brake=True,
+                         amplifier_type="GF")
+        self.assertEqual(r.candidates[0]["amplifier"], "MR-J4-70GF")
+        # GF has no drive-unit variant: never invent MR-J4-DU30KGF;
+        # B type is shown with an explicit warning instead.
+        self.assertIsNone(amplifier_variant("HG-JR30K1M", "GF"))
+        r2 = select_motor(load_torque_nm=180, required_speed_rpm=1500,
+                          voltage_class="200V", series="HG-JR",
+                          amplifier_type="GF")
+        cand = r2.candidates[0]
+        self.assertEqual(cand["amplifier"], "MR-J4-DU30KB")
+        self.assertTrue(any("No GF-type amplifier exists" in w
+                            for w in cand["warnings"]))
+
+    def test_check_selection_a_type_item_and_fiber_conflict(self):
+        r = check_selection("HG-KR73BJK", distance_m=8, brake=True,
+                            amplifier_type="A")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.items[0]["role"], "amplifier")
+        self.assertEqual(r.items[0]["model"], "MR-J4-70A")
+        # SSCNET fibre with A type is an error, not silently included
+        r2 = check_selection("HG-KR73BJK", distance_m=8,
+                             amplifier_type="A", sscnet_distance_m=10,
+                             axes=2)
+        self.assertFalse(r2.ok)
+        self.assertIn("B-type amplifiers only", r2.errors[0])
+        self.assertNotIn("MR-J3BUS10M-A", models(r2))
+        r3 = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                          amplifier_type="A", sscnet_distance_m=10)
+        self.assertFalse(r3.ok)
+
+    def test_check_selection_gf_missing_and_bad_type(self):
+        r = check_selection("HG-JR30K1M", distance_m=5,
+                            amplifier_type="GF")
+        self.assertFalse(r.ok)
+        self.assertIn("No GF-type amplifier exists", r.errors[0])
+        r2 = check_selection("HG-KR73", distance_m=5,
+                             amplifier_type="JE")
+        self.assertFalse(r2.ok)
+        r3 = select_motor(load_torque_nm=2.0, required_speed_rpm=3000,
+                          amplifier_type="J5")
+        self.assertFalse(r3.ok)
+
+    def test_explicit_amplifier_overrides_type_with_warning(self):
+        r = check_selection("HG-KR73", "MR-J4-70A", distance_m=5,
+                            amplifier_type="B")
+        self.assertTrue(r.ok, r.errors)
+        self.assertEqual(r.items[0]["model"], "MR-J4-70A")
+        self.assertTrue(any("overrides" in w for w in r.warnings))
+
+    def test_mcp_and_cli_a_type(self):
+        resp = handle({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
+                       "params": {"name": "select_servo_motor",
+                                  "arguments": {"load_torque_nm": 2.0,
+                                                "required_speed_rpm": 3000,
+                                                "voltage_class": "200V",
+                                                "amplifier_type": "A"}}})
+        self.assertFalse(resp["result"]["isError"])
+        self.assertIn("MR-J4-70A", resp["result"]["content"][0]["text"])
+        import contextlib
+        import io
+        from servo_cable_check.cli import main as cli_main
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = cli_main(["select-motor", "--torque", "2",
+                             "--speed", "3000", "--voltage", "200V",
+                             "--amplifier-type", "A", "--json"])
+        self.assertEqual(code, 0)
+        self.assertIn('"MR-J4-70A"', buf.getvalue())
 
 
 if __name__ == "__main__":

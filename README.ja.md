@@ -8,6 +8,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/runsenchen06-dotcom/servo-cable-check)](https://github.com/runsenchen06-dotcom/servo-cable-check/releases)
 [![tests](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml/badge.svg)](https://github.com/runsenchen06-dotcom/servo-cable-check/actions/workflows/tests.yml)
 [![Webツール](https://img.shields.io/badge/Web%E3%83%84%E3%83%BC%E3%83%AB-%E5%85%AC%E9%96%8B%E4%B8%AD-brightgreen.svg)](https://runsenchen06-dotcom.github.io/servo-cable-check/?lang=ja)
+[![M8ven Score](https://m8ven.ai/badge/mcp/runsenchen06-dotcom/servo-cable-check)](https://m8ven.ai/mcp/runsenchen06-dotcom/servo-cable-check?s=readme)
 
 [English](README.md) | [中文](README.zh.md) | **日本語**
 
@@ -44,9 +45,10 @@ Webツール（インストール不要、計算はすべてブラウザ内）�
    `MR-J3ENSCBL55M-H` → *存在しません。2/5/10/20/30/40/50mのみ*。
 5. **発注リストをワンクリックコピー**（Webツール）：モータ＋
    サーボアンプ＋ケーブル一式をテキストでコピーし、購買や仕入先へ
-   そのまま貼れます。MR-J4-□BはSSCNET光ファイバネットワークタイプ
-   で、パルス/アナログ指令には同容量Aタイプが必要、という注意も
-   結果に表示されます。コントローラからサーボアンプまでの距離と
+   そのまま貼れます。サーボアンプの制御方式は切替可能で、Bタイプ
+   （SSCNET光ファイバ、三菱モーションコントローラ）かAタイプ
+   （パルス列／アナログ指令）を選ぶと、結果と発注リストがその
+   タイプの型番になります。コントローラからサーボアンプまでの距離と
    台数を入力すれば、SSCNET光ファイバ（MR-J3BUS、1区間最大50m）
    もあわせて選定します。
 6. **MCPサーバ**：Codex / Claude Code等のMCPクライアントが選定と
@@ -57,19 +59,35 @@ Webツール（インストール不要、計算はすべてブラウザ内）�
    入力は端末外に出ません）。モバイル画面：
    [assets/screenshot-mobile.png](assets/screenshot-mobile.png)。
 
-## 対象範囲（v0.4.1）
+## 対象範囲（v0.5.0）
 
-- HGマニュアルの78機種すべて：HG-MR（5）、HG-KR（5）、HG-SR（20、
-  200V/400V）、HG-JR（48、1000/1500/3000 r/min、200V/400V）。
-  定格、推奨MR-J4サーボアンプ（標準組合せ、同容量A/B/GFタイプ可）、
-  推奨負荷イナーシャ比、ケーブル区分はすべてマニュアル確認済み。
-  詳細は [docs/data-sources.md](docs/data-sources.md)。
-- 選定は定格トルク（連続）と定格回転速度のみ確認します。最大
-  トルク、負荷率、回生エネルギーは実際のモーションプロファイルで
-  別途確認してください。
-- 範囲外は「確認できません」と返し、推測しません。バッテリセット
-  `MR-BAT6V1SET` は本マニュアルに記載がない（確認済みは
-  `MR-BAT6V1BJ` のみ）ため、確認できませんと表示します。
+対象：
+
+- 全78機種：HG-MR（5）、HG-KR（5）、HG-SR（20、200V/400V）、
+  HG-JR（48、1000/1500/3000 r/min、200V/400V）。
+- MR-J4サーボアンプ：同容量のAタイプ（パルス列／アナログ指令）、
+  Bタイプ（SSCNET光ファイバ）、GFタイプ。100VのA1/B1はHG-MR/KR
+  小容量のみ、400VのB4/GF4、大容量DUドライブユニットを含む。
+  GFタイプにDUと400V 70枠はありません。Webツール、CLI
+  （`--amplifier-type`）、MCP（`amplifier_type`）でA/Bを切替でき、
+  結果と発注リストは選択したタイプの型番で表示します。SSCNET
+  光ファイバはBタイプのみ使用します。
+- エンコーダ／パワー／ブレーキケーブル、コネクタキット、SSCNET
+  光ファイバ。定格、推奨サーボアンプ、推奨負荷イナーシャ比、
+  ケーブル区分はすべてマニュアル確認済み。詳細は
+  [docs/data-sources.md](docs/data-sources.md)。
+
+対象外：
+
+- HG-RR／HG-UR／HG-AKモータ。
+- MR-JEサーボアンプ、MR-J5サーボアンプ。
+- バッテリセット `MR-BAT6V1SET`（本マニュアルに記載なし。
+  確認済みは `MR-BAT6V1BJ` のみ）。
+
+選定は定格トルク（連続）と定格回転速度のみ確認します。最大
+トルク、負荷率、回生エネルギーは実際のモーションプロファイルで
+別途確認してください。範囲外は「確認できません」と返し、
+推測しません。
 
 ## インストール
 

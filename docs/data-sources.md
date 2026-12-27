@@ -1,6 +1,6 @@
 # Data sources and scope
 
-Every rule in v0.4.1 is traceable to the Mitsubishi HG-series servo
+Every rule in v0.5.0 is traceable to the Mitsubishi HG-series servo
 motor technical manual, Vol.3 (HG-MR/HG-KR/HG-SR/HG-JR/HG-RR/HG-UR/
 HG-AK). Printed page numbers below refer to that manual. No manual
 text or drawings are reproduced in this repository - only model
@@ -23,7 +23,12 @@ numbers, ratings, length options and applicability facts.
 | No brake variant: HG-JR 1500 r/min from 22 kW, 1000 r/min from 15 kW | ch.8, printed p.8-1 |
 | HG-JR353(4) standard rating 3.3 kW / 10.5 N·m; 3.5 kW / 11.1 N·m and 400% max torque need the one-size-larger amplifier | ch.8, printed p.8-9, p.8-12, note 8 p.8-15 |
 
-Recommended amplifier = standard combination, B type shown. Accepted
+Recommended amplifier = standard combination; B type shown by
+default, A type (pulse/analogue) or GF selectable
+(`amplifier_type`) where that variant exists - a non-existent
+variant is never produced (GF requested for a drive unit falls back
+to B with an explicit warning in select_motor, and is an error in
+check_selection). SSCNET fibre selection is B-type only. Accepted
 variants are only those listed in the combination tables (printed
 p.6-2, p.7-2/7-3, p.8-2..8-8): A/B at every capacity/voltage in
 scope; GF except drive units (MR-J4-DU.. are A/B only) and 400 V 70
@@ -74,9 +79,11 @@ manual); printed pages below refer to that manual.
 | SC-J3BUS□M-C long-distance fiber 1-100 m in 1 m steps (Mitsubishi Electric System Service) | appendix 10, printed p.附-43 |
 | Daisy chain CN1A in / CN1B out; cap unused CN1B; up to 64 axes depending on controller | printed p.3-13 |
 
-## Scope limits (v0.4.1)
+## Scope limits (v0.5.0)
 
 - HG-RR / HG-UR / HG-AK are in the manual but not yet encoded.
+- MR-JE and MR-J5 amplifiers are not encoded; only MR-J4
+  combinations above are covered.
 - Selection checks rated (continuous) torque and rated speed only;
   peak torque, duty, regeneration and unbalanced (gravity) torque
   still need a motion-profile calculation.

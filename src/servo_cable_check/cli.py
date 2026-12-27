@@ -45,6 +45,15 @@ def _print(result, as_json: bool) -> int:
     return 0 if result.ok else 1
 
 
+def _add_amp_type(parser, default=None) -> None:
+    parser.add_argument("--amplifier-type", choices=["A", "B", "GF"],
+                        default=default,
+                        help="A pulse/analogue, B SSCNET fibre "
+                             "(default), GF; same capacity, only "
+                             "variants that exist in the manual. "
+                             "SSCNET fibre options need type B")
+
+
 def _add_sscnet(parser) -> None:
     parser.add_argument("--sscnet-distance", type=float,
                         help="controller to first amplifier in metres; "
@@ -76,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
                      help="H high-flex-life / L standard")
     sel.add_argument("--encoder-route", default="j3ens",
                      choices=["j3ens", "ekcbl", "direct"])
+    _add_amp_type(sel)
     _add_sscnet(sel)
     sel.add_argument("--json", action="store_true")
 
@@ -96,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     mot.add_argument("--margin", type=float, default=1.0,
                      help="torque safety margin, e.g. 1.5")
     mot.add_argument("--max", type=int, default=5, dest="max_candidates")
+    _add_amp_type(mot, default="B")
     _add_sscnet(mot)
     mot.add_argument("--json", action="store_true")
 
@@ -116,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
             sscnet_distance_m=args.sscnet_distance,
             axes=args.axes,
             amp_spacing_m=args.amp_spacing,
+            amplifier_type=args.amplifier_type,
         )
     elif args.command == "select-motor":
         result = select_motor(
@@ -132,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             sscnet_distance_m=args.sscnet_distance,
             axes=args.axes,
             amp_spacing_m=args.amp_spacing,
+            amplifier_type=args.amplifier_type,
         )
     else:
         result = check_cable_model(args.model)

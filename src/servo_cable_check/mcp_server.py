@@ -17,6 +17,15 @@ import sys
 from . import __version__
 from .core import check_cable_model, check_selection, select_motor
 
+# All three tools are pure local computation over built-in manual data:
+# no writes, no network, same input -> same output.
+ANNOTATIONS = {
+    "readOnlyHint": True,
+    "destructiveHint": False,
+    "idempotentHint": True,
+    "openWorldHint": False,
+}
+
 TOOLS = [
     {
         "name": "check_servo_cable_selection",
@@ -26,7 +35,11 @@ TOOLS = [
             "Returns exact part numbers or an error when no such cable exists "
             "(e.g. encoder runs over 50 m). Use this instead of inventing "
             "cable model numbers. With sscnet_distance_m it also selects "
-            "the SSCNET III/H fiber chain (controller -> amplifiers)."
+            "the SSCNET III/H fiber chain (controller -> amplifiers). "
+            "amplifier_type A = pulse/analogue, B = SSCNET (default), "
+            "GF; only variants that exist in the manual are returned. "
+            "Scope: HG-MR/KR/SR/JR + MR-J4 only; HG-RR/UR/AK, MR-JE "
+            "and MR-J5 are NOT covered and return cannot-be-confirmed."
         ),
         "inputSchema": {
             "type": "object",
@@ -51,9 +64,16 @@ TOOLS = [
                 "amp_spacing_m": {"type": "number", "default": 0.5,
                                   "description": "amplifier-to-amplifier "
                                                  "distance in metres"},
+                "amplifier_type": {"type": "string",
+                                   "enum": ["A", "B", "GF"],
+                                   "default": "B",
+                                   "description": "A pulse/analogue, "
+                                                  "B SSCNET fibre, GF; "
+                                                  "SSCNET fibre needs B"},
             },
             "required": ["motor", "distance_m"],
         },
+        "annotations": ANNOTATIONS,
     },
     {
         "name": "check_cable_model",
@@ -70,6 +90,7 @@ TOOLS = [
             },
             "required": ["model"],
         },
+        "annotations": ANNOTATIONS,
     },
     {
         "name": "select_servo_motor",
@@ -80,6 +101,10 @@ TOOLS = [
             "inertia ratio against the manual recommendation, and the "
             "full corresponding cable set when distance_m is given, and "
             "SSCNET fiber segments when sscnet_distance_m is given. "
+            "amplifier_type A = pulse/analogue, B = SSCNET (default), "
+            "GF. Rated torque/speed only; peak torque, duty and "
+            "regeneration need a separate check. Scope: HG-MR/KR/SR/JR "
+            "+ MR-J4 only; HG-RR/UR/AK, MR-JE and MR-J5 NOT covered. "
             "Use this instead of guessing motor/amplifier combinations."
         ),
         "inputSchema": {
@@ -118,9 +143,16 @@ TOOLS = [
                 "amp_spacing_m": {"type": "number", "default": 0.5,
                                   "description": "amplifier-to-amplifier "
                                                  "distance in metres"},
+                "amplifier_type": {"type": "string",
+                                   "enum": ["A", "B", "GF"],
+                                   "default": "B",
+                                   "description": "A pulse/analogue, "
+                                                  "B SSCNET fibre, GF; "
+                                                  "SSCNET fibre needs B"},
             },
             "required": ["required_speed_rpm"],
         },
+        "annotations": ANNOTATIONS,
     },
 ]
 
@@ -138,6 +170,7 @@ def _call_tool(name: str, arguments: dict) -> dict:
             sscnet_distance_m=arguments.get("sscnet_distance_m"),
             axes=arguments.get("axes"),
             amp_spacing_m=float(arguments.get("amp_spacing_m", 0.5)),
+            amplifier_type=arguments.get("amplifier_type"),
         )
     elif name == "select_servo_motor":
         result = select_motor(
@@ -154,6 +187,7 @@ def _call_tool(name: str, arguments: dict) -> dict:
             sscnet_distance_m=arguments.get("sscnet_distance_m"),
             axes=arguments.get("axes"),
             amp_spacing_m=float(arguments.get("amp_spacing_m", 0.5)),
+            amplifier_type=arguments.get("amplifier_type", "B"),
         )
     elif name == "check_cable_model":
         result = check_cable_model(arguments["model"])
